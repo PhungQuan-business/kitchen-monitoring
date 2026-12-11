@@ -87,6 +87,7 @@ function isObservationEvent(value: unknown): value is ObservationEvent {
   return (
     typeof event.id === "string" &&
     typeof event.happenedAt === "string" &&
+    Number.isFinite(Date.parse(event.happenedAt)) &&
     typeof event.requirement === "string" &&
     typeof event.originalLabel === "string" &&
     typeof event.currentLabel === "string"
@@ -115,10 +116,17 @@ export function pruneExpiredObservationEvents(
   now = Date.now(),
 ): ObservationEvent[] {
   return events.flatMap((event) => {
-    const age = now - Date.parse(event.happenedAt);
-    if (!Number.isFinite(age) || age >= settings.eventMetadataDays * dayInMilliseconds) return [];
-    if (!event.frame || age < settings.violationFrameDays * dayInMilliseconds) return [event];
-    const retainedEvent = { ...event };
+    let retainedEvent = event;
+    if (retainedEvent.frame && retainedEvent.originalLabel !== "Non-compliant") {
+      retainedEvent = { ...retainedEvent };
+      delete retainedEvent.frame;
+    }
+    const happenedAt = Date.parse(retainedEvent.happenedAt);
+    if (!Number.isFinite(happenedAt)) return [retainedEvent];
+    const age = now - happenedAt;
+    if (age >= settings.eventMetadataDays * dayInMilliseconds) return [];
+    if (!retainedEvent.frame || age < settings.violationFrameDays * dayInMilliseconds) return [retainedEvent];
+    retainedEvent = { ...retainedEvent };
     delete retainedEvent.frame;
     return [retainedEvent];
   });
