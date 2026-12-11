@@ -1,13 +1,13 @@
 # Kitchen Monitoring
 
-A web interface for reviewing school-kitchen protective-equipment observations. The current app demonstrates event review with sample data; live cameras, AI model connections, shared storage, and authenticated roles are not connected yet.
+A web interface prototype for reviewing school-kitchen protective-equipment observations and organizing Kitchen Areas and Cameras. It uses sample event and connection data; live camera services, AI model connections, shared storage, and authenticated roles are not connected yet.
 
 ## Tech stack
 
 - React 19 with TypeScript 5.8
 - Vite 6 for local development and production builds
 - Playwright for browser-level acceptance tests
-- Browser `localStorage` for demo label corrections and review status
+- Browser `localStorage` for demo events, identity annotations, Kitchen Areas, and Cameras
 
 ## Project structure
 
@@ -15,12 +15,13 @@ A web interface for reviewing school-kitchen protective-equipment observations. 
 .
 ├── public/frames/          Sample full-frame illustrations served as static assets
 ├── src/
-│   ├── data/               Sample Observation Events and browser-local persistence
-│   ├── domain/             Observation Event and filter types
-│   ├── App.tsx             Event review interface and interactions
+│   ├── data/               Sample data and browser-local persistence
+│   ├── domain/             Observation Event, Camera, Kitchen Area, and staff types
+│   ├── App.tsx             App shell, navigation, and event review interface
+│   ├── CameraManagement.tsx  Kitchen Area and Camera management interface
 │   ├── main.tsx            React entry point
 │   └── styles.css          App layout, themes, and responsive styles
-├── tests/                  Playwright event-review acceptance tests
+├── tests/                  Playwright event-review and camera-management tests
 ├── docs/adr/               Architecture decisions
 ├── docs/agents/            Contributor skill configuration
 ├── index.html              Vite HTML entry point
@@ -41,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite (typically `http://localhost:5173`). The page starts with sample non-compliant events. Corrections and review-status changes are stored only in the current browser.
+Open the local URL printed by Vite (typically `http://localhost:5173`). The app starts with sample Observation Events and demo Camera connection states. Review changes, identity annotations, Kitchen Areas, and Camera configuration are stored only in the current browser. Camera previews show sample frames; do not enter stream credentials or tokens because this prototype has no server-side secret store or live camera connector.
 
 ## Checks and production build
 

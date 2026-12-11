@@ -3,6 +3,7 @@ import type { ObservationEvent, ObservationFilters } from "./domain/observation-
 import { loadObservationEvents, saveObservationEvents } from "./data/observation-events";
 import type { StaffMember } from "./domain/staff-member";
 import { loadStaffMembers, saveStaffMembers } from "./data/staff-members";
+import { CameraManagement } from "./CameraManagement";
 
 const emptyFilters: ObservationFilters = {
   label: "Non-compliant",
@@ -28,7 +29,7 @@ function getUnique(events: ObservationEvent[], key: "requirement" | "area" | "jo
   return [...new Set(events.map((event) => event[key]))].sort();
 }
 
-function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" }) {
+function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" | "camera" }) {
   const paths = {
     shield: <><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z" /><path d="m9 12 2 2 4-4" /></>,
     list: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></>,
@@ -36,6 +37,7 @@ function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "clos
     chevron: <path d="m9 18 6-6-6-6" />,
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+    camera: <><path d="M4 7h3l1.5-2h7L17 7h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   };
 
   return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
@@ -59,6 +61,7 @@ function App() {
   const [staffId, setStaffId] = useState("");
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [showStaffManager, setShowStaffManager] = useState(false);
+  const [activePage, setActivePage] = useState<"events" | "cameras">("events");
 
   const filteredEvents = events.filter((event) => {
     if (filters.label === "Non-compliant" && event.currentLabel !== "Non-compliant") return false;
@@ -171,9 +174,12 @@ function App() {
         </div>
         <nav aria-label="Primary navigation" className="primary-nav">
           <p className="nav-label">WORKSPACE</p>
-          <a className="nav-link active" href="#events" aria-current="page">
+          <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={() => setActivePage("events")}>
             <Icon name="list" /><span>Event review</span><span className="nav-count">{events.filter((event) => event.reviewStatus === "New").length}</span>
-          </a>
+          </button>
+          <button className={activePage === "cameras" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "cameras" ? "page" : undefined} onClick={() => setActivePage("cameras")}>
+            <Icon name="camera" /><span>Cameras &amp; Areas</span>
+          </button>
         </nav>
         <div className="sidebar-foot">
           <div className="demo-indicator"><span className="status-dot green" /> Sample events loaded</div>
@@ -183,7 +189,7 @@ function App() {
 
       <main className="main-content" id="main">
         <header className="topbar">
-          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>Event review</strong></div>
+          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>{activePage === "events" ? "Event review" : "Cameras & Areas"}</strong></div>
           <div className="topbar-actions">
             <div className="user-menu"><span className="user-avatar">{demoInitials}</span><span className="user-copy"><strong>{demoName}</strong><small>{role}</small></span></div>
             <span className="data-mode"><span className="status-dot green" /> Sample data</span>
@@ -191,7 +197,12 @@ function App() {
           </div>
         </header>
 
-        <div className="page-content" id="events">
+        <nav className="mobile-primary-nav" aria-label="Mobile primary navigation">
+          <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={() => setActivePage("events")}><Icon name="list" /><span>Event review</span></button>
+          <button className={activePage === "cameras" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "cameras" ? "page" : undefined} onClick={() => setActivePage("cameras")}><Icon name="camera" /><span>Cameras &amp; Areas</span></button>
+        </nav>
+
+        {activePage === "events" ? <div className="page-content" id="events">
           <div className="page-heading">
             <div>
               <div className="eyebrow"><span className="live-dot" /> KITCHEN COMPLIANCE</div>
@@ -333,7 +344,7 @@ function App() {
           </section>
 
           <footer className="page-footer"><span>Observation results support review and are not a substitute for staff supervision.</span><span>All times shown in local time</span></footer>
-        </div>
+        </div> : <CameraManagement isAdmin={role === "Admin"} />}
       </main>
     </div>
   );
