@@ -43,19 +43,18 @@ function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "clos
 
 function App() {
   const [initialEvents] = useState(loadObservationEvents);
+  const defaultSelectedEvent = initialEvents.find((event) => event.currentLabel === "Non-compliant") ?? null;
   const [events, setEvents] = useState(initialEvents);
   const [staffMembers, setStaffMembers] = useState(loadStaffMembers);
   const [filters, setFilters] = useState(emptyFilters);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(() =>
-    initialEvents.find((event) => event.currentLabel === "Non-compliant")?.id ?? null,
-  );
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(defaultSelectedEvent?.id ?? null);
   const [draftLabel, setDraftLabel] = useState<ObservationEvent["currentLabel"]>("Non-compliant");
   const [role, setRole] = useState<"Reviewer" | "Admin" | "Read-only">("Reviewer");
   const [feedback, setFeedback] = useState("");
   const [identityFeedback, setIdentityFeedback] = useState("");
   const [staffFeedback, setStaffFeedback] = useState("");
-  const [identityStaffId, setIdentityStaffId] = useState("");
-  const [identityNote, setIdentityNote] = useState("");
+  const [identityStaffId, setIdentityStaffId] = useState(defaultSelectedEvent?.staffIdentityId ?? "");
+  const [identityNote, setIdentityNote] = useState(defaultSelectedEvent?.identityNote ?? "");
   const [staffName, setStaffName] = useState("");
   const [staffId, setStaffId] = useState("");
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);

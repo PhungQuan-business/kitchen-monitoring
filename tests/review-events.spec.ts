@@ -143,7 +143,6 @@ test("reviewer manually annotates an event with a staff member and note", async 
 
   const selectedStaffId = await page.getByLabel("Staff identity").inputValue();
   await page.reload();
-  await page.getByRole("button", { name: /Open EV-1042/ }).click();
   await expect(page.getByLabel("Staff identity")).toHaveValue(selectedStaffId);
   await expect(page.getByLabel("Identity note")).toHaveValue("Confirmed with kitchen supervisor");
 });
