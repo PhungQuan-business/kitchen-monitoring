@@ -3,12 +3,12 @@ import tls from "node:tls";
 
 const timeoutMs = 5000;
 
-export function isSafeCameraAddress(value) {
+export function isSafeCameraAddress(streamAddress) {
   try {
-    const url = new URL(value);
+    const url = new URL(streamAddress);
     return ["http:", "https:", "rtsp:", "rtsps:"].includes(url.protocol) && Boolean(url.hostname) &&
       !url.username && !url.password && !url.search && !url.hash &&
-      !/[\r\n]/.test(value);
+      !/[\r\n]/.test(streamAddress);
   } catch {
     return false;
   }
@@ -45,10 +45,10 @@ function requestRtsp(url, method, cseq) {
   });
 }
 
-export async function testCameraAddress(value) {
-  if (!isSafeCameraAddress(value)) return { connected: false, message: "Enter a valid HTTP or RTSP address without credentials or tokens." };
+export async function testCameraAddress(streamAddress) {
+  if (!isSafeCameraAddress(streamAddress)) return { connected: false, message: "Enter a valid HTTP or RTSP address without credentials or tokens." };
 
-  const url = new URL(value);
+  const url = new URL(streamAddress);
   if (["http:", "https:"].includes(url.protocol)) return testHttpConnection(url);
 
   try {
@@ -77,15 +77,12 @@ async function testHttpConnection(url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    let response = await fetch(url, { method: "HEAD", redirect: "manual", signal: controller.signal });
-    if (response.status === 405 || response.status === 501) {
-      response = await fetch(url, {
-        headers: { Range: "bytes=0-0" },
-        redirect: "manual",
-        signal: controller.signal,
-      });
-      await response.body?.cancel();
-    }
+    const response = await fetch(url, {
+      headers: { Range: "bytes=0-0" },
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    await response.body?.cancel();
     if (response.status >= 200 && response.status < 300) {
       return { connected: true, message: `HTTP endpoint is reachable (status ${response.status}).` };
     }

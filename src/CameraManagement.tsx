@@ -87,11 +87,6 @@ export function CameraManagement({ isAdmin }: { isAdmin: boolean }) {
     const result = await testCameraConnection(camera.streamAddress);
     setTestingCameraId(null);
     setConnectionResults((results) => ({ ...results, [camera.id]: result.message }));
-    const nextCameras = cameras.map((item) => item.id === camera.id
-      ? { ...item, connectionStatus: result.connected ? "Online" as const : "Offline" as const }
-      : item);
-    setCameras(nextCameras);
-    if (!saveCameras(nextCameras)) setFeedback("Could not save this Camera status in this browser.");
   }
 
   return (
@@ -102,7 +97,7 @@ export function CameraManagement({ isAdmin }: { isAdmin: boolean }) {
           <h1>Kitchen Areas &amp; Cameras</h1>
           <p className="page-subtitle">Organize Kitchen Areas and check whether Camera streams are reachable.</p>
         </div>
-        <span className="date-stamp"><span className="status-dot amber" /> Connection checks</span>
+        <span className="date-stamp"><span className="status-dot amber" /> Sample status · connection check</span>
       </div>
 
       {feedback && <p className={`camera-feedback ${feedback.startsWith("Could") || feedback.startsWith("Invalid") || feedback.startsWith("A Kitchen") ? "error" : "success"}`} role="status" aria-label="Camera management feedback">{feedback}</p>}
@@ -141,7 +136,7 @@ export function CameraManagement({ isAdmin }: { isAdmin: boolean }) {
       </section>
 
       <section className="camera-section" aria-label="Cameras">
-        <div className="camera-section-heading"><div><h2>Cameras</h2><p>Test stream reachability; live video and Model assessments are not connected.</p></div><span className="count-pill">{cameras.length} cameras</span></div>
+        <div className="camera-section-heading"><div><h2>Cameras</h2><p>Status and frame times are sample data; test a URL to check endpoint reachability. Live video and Model assessments are not connected.</p></div><span className="count-pill">{cameras.length} cameras</span></div>
         <div className="camera-grid">
           {cameras.map((camera) => {
             const area = areas.find((item) => item.id === camera.areaId);
