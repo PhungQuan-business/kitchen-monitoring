@@ -58,14 +58,14 @@ test("configured Job Roles and Uniform Types are available in Observation Event 
   await page.getByLabel("Demo role").selectOption("Admin");
   await page.getByRole("button", { name: "Monitoring setup" }).click();
 
-  await page.getByLabel("Job Role: Cook").fill("Lead cook");
+  await page.getByLabel("Job Role 1").fill("Lead cook");
   await page.getByLabel("New Job Role").fill("Bakery staff");
   await page.getByRole("button", { name: "Add Job Role" }).click();
   await page.getByLabel("New Job Role").fill("bakery staff");
   await page.getByRole("button", { name: "Add Job Role" }).click();
   await expect(page.getByRole("status", { name: "Monitoring settings feedback" })).toContainText("already exists");
   await expect(page.getByLabel("New Job Role")).toHaveValue("bakery staff");
-  await page.getByLabel("Uniform Type: Chef coat").fill("Chef jacket");
+  await page.getByLabel("Uniform Type 1").fill("Chef jacket");
   await page.getByLabel("New Uniform Type").fill("Bakery coat");
   await page.getByRole("button", { name: "Add Uniform Type" }).click();
   await page.getByRole("button", { name: "Save monitoring configuration" }).click();

@@ -33,7 +33,7 @@ function ClassificationEditor({
     <div><h2>{title}</h2><p>Used to classify Observation Events.</p></div>
     <ul className="classification-list">{values.map((value, index) => <li key={`${idPrefix}-${index}`}>
       <label htmlFor={`${idPrefix}-${index}`}>{title.slice(0, -1)} {index + 1}</label>
-      <input id={`${idPrefix}-${index}`} aria-label={`${title.slice(0, -1)}: ${value}`} value={value} onChange={(event) => onRename(index, event.target.value)} />
+      <input id={`${idPrefix}-${index}`} value={value} onChange={(event) => onRename(index, event.target.value)} />
       <button className="remove-classification" type="button" aria-label={`Remove ${title.slice(0, -1)} ${value}`} onClick={() => onRemove(index)}>Remove</button>
     </li>)}</ul>
     <form className="classification-add" onSubmit={addValue}>
