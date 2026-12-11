@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { ObservationEvent, ObservationFilters } from "./domain/observation-event";
 import { loadObservationEvents, saveObservationEvents } from "./data/observation-events";
+import type { StaffMember } from "./domain/staff-member";
+import { loadStaffMembers, saveStaffMembers } from "./data/staff-members";
 
 const emptyFilters: ObservationFilters = {
   label: "Non-compliant",
@@ -42,6 +44,7 @@ function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "clos
 function App() {
   const [initialEvents] = useState(loadObservationEvents);
   const [events, setEvents] = useState(initialEvents);
+  const [staffMembers, setStaffMembers] = useState(loadStaffMembers);
   const [filters, setFilters] = useState(emptyFilters);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(() =>
     initialEvents.find((event) => event.currentLabel === "Non-compliant")?.id ?? null,
@@ -49,6 +52,14 @@ function App() {
   const [draftLabel, setDraftLabel] = useState<ObservationEvent["currentLabel"]>("Non-compliant");
   const [role, setRole] = useState<"Reviewer" | "Admin" | "Read-only">("Reviewer");
   const [feedback, setFeedback] = useState("");
+  const [identityFeedback, setIdentityFeedback] = useState("");
+  const [staffFeedback, setStaffFeedback] = useState("");
+  const [identityStaffId, setIdentityStaffId] = useState("");
+  const [identityNote, setIdentityNote] = useState("");
+  const [staffName, setStaffName] = useState("");
+  const [staffId, setStaffId] = useState("");
+  const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
+  const [showStaffManager, setShowStaffManager] = useState(false);
 
   const filteredEvents = events.filter((event) => {
     if (filters.label === "Non-compliant" && event.currentLabel !== "Non-compliant") return false;
@@ -85,7 +96,46 @@ function App() {
   function openEvent(event: ObservationEvent) {
     setSelectedEventId(event.id);
     setDraftLabel(event.currentLabel);
+    setIdentityStaffId(event.staffIdentityId ?? "");
+    setIdentityNote(event.identityNote ?? "");
     setFeedback("");
+    setIdentityFeedback("");
+  }
+
+  function saveIdentityAnnotation(event: ObservationEvent) {
+    if (role === "Read-only") return;
+    const nextEvents = events.map((item) => item.id === event.id
+      ? { ...item, staffIdentityId: identityStaffId || undefined, identityNote: identityNote.trim() || undefined }
+      : item);
+    setEvents(nextEvents);
+    setIdentityFeedback(saveObservationEvents(nextEvents)
+      ? "Manual identity annotation saved."
+      : "Could not save this annotation in this browser.");
+  }
+
+  function saveStaffMember(formEvent: React.FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    if (role !== "Admin" || !staffName.trim()) return;
+    const nextMember: StaffMember = {
+      id: editingStaffId ?? `staff-${crypto.randomUUID()}`,
+      name: staffName.trim(),
+      ...(staffId.trim() ? { staffId: staffId.trim() } : {}),
+    };
+    const nextStaff = editingStaffId
+      ? staffMembers.map((member) => member.id === editingStaffId ? nextMember : member)
+      : [...staffMembers, nextMember];
+    setStaffMembers(nextStaff);
+    setStaffFeedback(saveStaffMembers(nextStaff) ? "Staff member saved." : "Could not save staff in this browser.");
+    setStaffName("");
+    setStaffId("");
+    setEditingStaffId(null);
+  }
+
+  function editStaffMember(member: StaffMember) {
+    setEditingStaffId(member.id);
+    setStaffName(member.name);
+    setStaffId(member.staffId ?? "");
+    setStaffFeedback("");
   }
 
   function correctSelectedEvent(event: ObservationEvent) {
@@ -149,8 +199,20 @@ function App() {
               <h1>Event review</h1>
               <p className="page-subtitle">Review protective-equipment observations captured across your kitchen areas.</p>
             </div>
-            <div className="heading-meta"><span className="date-stamp"><Icon name="calendar" /> Today, {todayLabel}</span></div>
+            <div className="heading-meta"><span className="date-stamp"><Icon name="calendar" /> Today, {todayLabel}</span>{role === "Admin" && <button className="manage-staff-button" type="button" aria-expanded={showStaffManager} onClick={() => setShowStaffManager((shown) => !shown)}>Manage staff</button>}</div>
           </div>
+
+          {showStaffManager && role === "Admin" && <section className="staff-manager" aria-label="Manage staff list">
+            <div className="staff-manager-heading"><div><h2>Staff list</h2><p>Manual identity references for event review</p></div><button className="text-button" type="button" onClick={() => setShowStaffManager(false)}>Close</button></div>
+            <form className="staff-form" onSubmit={saveStaffMember}>
+              <label>Staff name<input aria-label="Staff name" value={staffName} onChange={(event) => setStaffName(event.target.value)} required /></label>
+              <label>Staff ID (optional)<input aria-label="Staff ID" value={staffId} onChange={(event) => setStaffId(event.target.value)} /></label>
+              <button className="save-correction" type="submit">{editingStaffId ? "Update staff member" : "Save staff member"}</button>
+              {editingStaffId && <button className="text-button" type="button" onClick={() => { setEditingStaffId(null); setStaffName(""); setStaffId(""); }}>Cancel edit</button>}
+            </form>
+            {staffFeedback && <p className={`save-feedback ${staffFeedback.startsWith("Could") ? "error" : "success"}`} role="status" aria-label="Staff feedback">{staffFeedback}</p>}
+            <ul className="staff-list">{staffMembers.map((member) => <li key={member.id}><span>{member.name}{member.staffId ? ` · ${member.staffId}` : ""}</span><button className="text-button" type="button" aria-label={`Edit ${member.name}`} onClick={() => editStaffMember(member)}>Edit</button></li>)}</ul>
+          </section>}
 
           <section className="queue-summary" aria-label="Event queue summary">
             <div className="summary-main"><span className="summary-icon"><Icon name="list" /></span><span><strong>{filteredEvents.length} events</strong><small>in this view</small></span></div>
@@ -242,6 +304,17 @@ function App() {
                       <div><dt>Original model label</dt><dd>{selectedEvent.originalLabel} <span className="confidence">{selectedEvent.confidence}% confidence</span></dd></div>
                       <div><dt>Model</dt><dd>{selectedEvent.modelName}</dd></div>
                     </dl>
+                    <section className="identity-annotation" aria-label="Manual identity annotation">
+                      <div><strong>Manual identity annotation</strong><p>Entered manually; no identity matching is performed.</p></div>
+                      {role === "Read-only" ? <dl className="identity-summary"><div><dt>Staff member</dt><dd>{staffMembers.find((member) => member.id === selectedEvent.staffIdentityId)?.name ?? "Not assigned"}</dd></div><div><dt>Note</dt><dd>{selectedEvent.identityNote || "None"}</dd></div></dl> : <form className="identity-form" onSubmit={(event) => { event.preventDefault(); saveIdentityAnnotation(selectedEvent); }}>
+                        <label htmlFor="staff-identity">Staff identity</label>
+                        <select id="staff-identity" aria-label="Staff identity" value={identityStaffId} onChange={(event) => setIdentityStaffId(event.target.value)}><option value="">No staff member selected</option>{staffMembers.map((member) => <option key={member.id} value={member.id}>{member.name}{member.staffId ? ` · ${member.staffId}` : ""}</option>)}</select>
+                        <label htmlFor="identity-note">Identity note</label>
+                        <textarea id="identity-note" aria-label="Identity note" rows={2} value={identityNote} onChange={(event) => setIdentityNote(event.target.value)} />
+                        {identityFeedback && <p className={`save-feedback ${identityFeedback.startsWith("Could") ? "error" : "success"}`} role="status" aria-label="Identity feedback">{identityFeedback}</p>}
+                        <button className="save-correction" type="submit">Save identity annotation</button>
+                      </form>}
+                    </section>
                     {selectedEvent.correctedBy && selectedEvent.correctedAt && <div className="audit-entry"><span className="audit-check">✓</span><span><strong>Corrected by {selectedEvent.correctedBy}</strong><small>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedEvent.correctedAt))}</small></span></div>}
                     <div className="review-status-card"><div><span className="status-dot amber" /><span><strong>Review status</strong><small>Current queue state</small></span></div><label className="visually-hidden" htmlFor="review-status">Review status</label><select id="review-status" aria-label="Review status" value={selectedEvent.reviewStatus} disabled={role === "Read-only"} onChange={(event) => updateReviewStatus(selectedEvent, event.target.value as ObservationEvent["reviewStatus"])}><option>New</option><option>Reviewed</option>{selectedEvent.correctedBy && selectedEvent.correctedAt && <option>Corrected</option>}</select></div>
                     {role !== "Read-only" ? <form className="correction-form" onSubmit={(event) => { event.preventDefault(); correctSelectedEvent(selectedEvent); }}>
