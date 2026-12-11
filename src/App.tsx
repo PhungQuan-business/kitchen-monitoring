@@ -4,6 +4,8 @@ import { loadObservationEvents, saveObservationEvents } from "./data/observation
 import type { StaffMember } from "./domain/staff-member";
 import { loadStaffMembers, saveStaffMembers } from "./data/staff-members";
 import { CameraManagement } from "./CameraManagement";
+import { MonitoringSettings } from "./MonitoringSettings";
+import { loadMonitoringConfiguration } from "./data/monitoring-configuration";
 
 const emptyFilters: ObservationFilters = {
   label: "Non-compliant",
@@ -25,11 +27,11 @@ function formatDateTime(value: string): { date: string; time: string } {
   };
 }
 
-function getUnique(events: ObservationEvent[], key: "requirement" | "area" | "jobRole" | "uniformType"): string[] {
-  return [...new Set(events.map((event) => event[key]))].sort();
+function getUnique(events: ObservationEvent[], key: "requirement" | "area" | "jobRole" | "uniformType", configuredValues: string[] = []): string[] {
+  return [...new Set([...events.map((event) => event[key]), ...configuredValues])].sort();
 }
 
-function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" | "camera" }) {
+function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" | "camera" | "settings" }) {
   const paths = {
     shield: <><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z" /><path d="m9 12 2 2 4-4" /></>,
     list: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></>,
@@ -38,6 +40,7 @@ function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "clos
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
     camera: <><path d="M4 7h3l1.5-2h7L17 7h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,
+    settings: <><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9L16 20.7h-2.8l-.3-1.8a8 8 0 0 1-1.7-.6l-1.5.9-2-2 1-1.5a8 8 0 0 1-.6-1.7l-1.8-.3v-2.8l1.8-.3c.1-.6.3-1.1.6-1.6l-1-1.5 2-2 1.5.9c.5-.3 1.1-.5 1.7-.6l.3-1.8H16l.3 1.8c.6.1 1.1.3 1.6.6l1.6-.9 1.4 2.4-1.4 1.1.1.1" /></>,
   };
 
   return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
@@ -47,6 +50,7 @@ function App() {
   const [initialEvents] = useState(loadObservationEvents);
   const defaultSelectedEvent = initialEvents.find((event) => event.currentLabel === "Non-compliant") ?? null;
   const [events, setEvents] = useState(initialEvents);
+  const [monitoringConfig, setMonitoringConfig] = useState(loadMonitoringConfiguration);
   const [staffMembers, setStaffMembers] = useState(loadStaffMembers);
   const [filters, setFilters] = useState(emptyFilters);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(defaultSelectedEvent?.id ?? null);
@@ -61,7 +65,7 @@ function App() {
   const [staffId, setStaffId] = useState("");
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [showStaffManager, setShowStaffManager] = useState(false);
-  const [activePage, setActivePage] = useState<"events" | "cameras">("events");
+  const [activePage, setActivePage] = useState<"events" | "cameras" | "settings">("events");
 
   const filteredEvents = events.filter((event) => {
     if (filters.label === "Non-compliant" && event.currentLabel !== "Non-compliant") return false;
@@ -88,6 +92,16 @@ function App() {
 
   function updateFilter<K extends keyof ObservationFilters>(key: K, value: ObservationFilters[K]) {
     setFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function openEventReview() {
+    setMonitoringConfig(loadMonitoringConfiguration());
+    setActivePage("events");
+  }
+
+  function changeRole(nextRole: typeof role) {
+    setRole(nextRole);
+    if (nextRole !== "Admin" && activePage === "settings") openEventReview();
   }
 
   function persistEvents(nextEvents: ObservationEvent[], successMessage: string) {
@@ -174,12 +188,13 @@ function App() {
         </div>
         <nav aria-label="Primary navigation" className="primary-nav">
           <p className="nav-label">WORKSPACE</p>
-          <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={() => setActivePage("events")}>
+          <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={openEventReview}>
             <Icon name="list" /><span>Event review</span><span className="nav-count">{events.filter((event) => event.reviewStatus === "New").length}</span>
           </button>
           <button className={activePage === "cameras" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "cameras" ? "page" : undefined} onClick={() => setActivePage("cameras")}>
             <Icon name="camera" /><span>Cameras &amp; Areas</span>
           </button>
+          {role === "Admin" && <button className={activePage === "settings" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "settings" ? "page" : undefined} onClick={() => setActivePage("settings")}><Icon name="settings" /><span>Monitoring setup</span></button>}
         </nav>
         <div className="sidebar-foot">
           <div className="demo-indicator"><span className="status-dot green" /> Sample events loaded</div>
@@ -189,17 +204,18 @@ function App() {
 
       <main className="main-content" id="main">
         <header className="topbar">
-          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>{activePage === "events" ? "Event review" : "Cameras & Areas"}</strong></div>
+          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>{activePage === "events" ? "Event review" : activePage === "cameras" ? "Cameras & Areas" : "Monitoring Setup"}</strong></div>
           <div className="topbar-actions">
             <div className="user-menu"><span className="user-avatar">{demoInitials}</span><span className="user-copy"><strong>{demoName}</strong><small>{role}</small></span></div>
             <span className="data-mode"><span className="status-dot green" /> Sample data</span>
-            <label className="demo-role"><span>Demo role</span><select aria-label="Demo role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option>Reviewer</option><option>Admin</option><option>Read-only</option></select></label>
+            <label className="demo-role"><span>Demo role</span><select aria-label="Demo role" value={role} onChange={(event) => changeRole(event.target.value as typeof role)}><option>Reviewer</option><option>Admin</option><option>Read-only</option></select></label>
           </div>
         </header>
 
         <nav className="mobile-primary-nav" aria-label="Mobile primary navigation">
-          <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={() => setActivePage("events")}><Icon name="list" /><span>Event review</span></button>
+          <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={openEventReview}><Icon name="list" /><span>Event review</span></button>
           <button className={activePage === "cameras" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "cameras" ? "page" : undefined} onClick={() => setActivePage("cameras")}><Icon name="camera" /><span>Cameras &amp; Areas</span></button>
+          {role === "Admin" && <button className={activePage === "settings" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "settings" ? "page" : undefined} onClick={() => setActivePage("settings")}><Icon name="settings" /><span>Monitoring setup</span></button>}
         </nav>
 
         {activePage === "events" ? <div className="page-content" id="events">
@@ -261,14 +277,14 @@ function App() {
                   <span className="visually-hidden">Search events</span>
                   <input value={filters.search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="Search events" />
                 </label>
-                <label className="filter-control"><span className="visually-hidden">Requirement</span><select aria-label="Requirement" value={filters.requirement} onChange={(event) => updateFilter("requirement", event.target.value)}><option>All requirements</option>{getUnique(events, "requirement").map((value) => <option key={value}>{value}</option>)}</select></label>
+                <label className="filter-control"><span className="visually-hidden">Requirement</span><select aria-label="Requirement" value={filters.requirement} onChange={(event) => updateFilter("requirement", event.target.value)}><option>All requirements</option>{getUnique(events, "requirement", monitoringConfig.enabledPpeChecks).map((value) => <option key={value}>{value}</option>)}</select></label>
                 <label className="filter-control"><span className="visually-hidden">Kitchen Area</span><select aria-label="Kitchen Area" value={filters.area} onChange={(event) => updateFilter("area", event.target.value)}><option>All areas</option>{getUnique(events, "area").map((value) => <option key={value}>{value}</option>)}</select></label>
                 <label className="filter-control"><span className="visually-hidden">Review status</span><select aria-label="Review status filter" value={filters.reviewStatus} onChange={(event) => updateFilter("reviewStatus", event.target.value as ObservationFilters["reviewStatus"])}><option>All statuses</option><option>New</option><option>Reviewed</option><option>Corrected</option></select></label>
                 <details className="more-filters">
                   <summary>More filters</summary>
                   <div className="more-filters-menu">
-                    <label>Job Role<select aria-label="Job Role" value={filters.jobRole} onChange={(event) => updateFilter("jobRole", event.target.value)}><option>All roles</option>{getUnique(events, "jobRole").map((value) => <option key={value}>{value}</option>)}</select></label>
-                    <label>Uniform Type<select aria-label="Uniform Type" value={filters.uniformType} onChange={(event) => updateFilter("uniformType", event.target.value)}><option>All uniform types</option>{getUnique(events, "uniformType").map((value) => <option key={value}>{value}</option>)}</select></label>
+                    <label>Job Role<select aria-label="Job Role" value={filters.jobRole} onChange={(event) => updateFilter("jobRole", event.target.value)}><option>All roles</option>{getUnique(events, "jobRole", monitoringConfig.jobRoles).map((value) => <option key={value}>{value}</option>)}</select></label>
+                    <label>Uniform Type<select aria-label="Uniform Type" value={filters.uniformType} onChange={(event) => updateFilter("uniformType", event.target.value)}><option>All uniform types</option>{getUnique(events, "uniformType", monitoringConfig.uniformTypes).map((value) => <option key={value}>{value}</option>)}</select></label>
                     <label>From<input aria-label="From date and time" type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></label>
                     <label>To<input aria-label="To date and time" type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></label>
                   </div>
@@ -344,7 +360,7 @@ function App() {
           </section>
 
           <footer className="page-footer"><span>Observation results support review and are not a substitute for staff supervision.</span><span>All times shown in local time</span></footer>
-        </div> : <CameraManagement isAdmin={role === "Admin"} />}
+        </div> : activePage === "cameras" ? <CameraManagement isAdmin={role === "Admin"} /> : role === "Admin" ? <MonitoringSettings /> : null}
       </main>
     </div>
   );
