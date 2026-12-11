@@ -145,6 +145,8 @@ h1 { margin: 6px 0 4px; font-size: clamp(23px, 2.2vw, 29px); line-height: 1.15; 
 .camera-assignment-readonly { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; padding: 9px 0; border-top: 1px solid #2b394e; }
 .camera-preview-button { min-height: 44px; padding: 0 12px; border: 1px solid #40526a; border-radius: 7px; color: #dbe5ef; background: #1a263a; font-size: 11px; transition: border-color .15s ease, background .15s ease; }
 .camera-preview-button:hover { border-color: #4ade80; background: #203446; }
+.camera-preview-button:disabled { cursor: wait; opacity: .65; }
+.camera-connection-result { margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
 .camera-preview { max-width: 680px; margin-top: 18px; padding: 14px; border: 1px solid #334359; border-radius: 10px; background: #141e30; }
 .camera-preview .camera-section-heading { margin-bottom: 12px; }
 .camera-preview .icon-button { width: 44px; height: 44px; border-color: #3c4b60; }
