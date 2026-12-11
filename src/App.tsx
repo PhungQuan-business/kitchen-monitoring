@@ -1,0 +1,269 @@
+import { useState } from "react";
+import type { ObservationEvent, ObservationFilters } from "./domain/observation-event";
+import { loadObservationEvents, saveObservationEvents } from "./data/observation-events";
+
+const emptyFilters: ObservationFilters = {
+  label: "Non-compliant",
+  reviewStatus: "All statuses",
+  requirement: "All requirements",
+  area: "All areas",
+  jobRole: "All roles",
+  uniformType: "All uniform types",
+  search: "",
+  from: "",
+  to: "",
+};
+
+function formatDateTime(value: string): { date: string; time: string } {
+  const date = new Date(value);
+  return {
+    date: new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(date),
+    time: new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false }).format(date),
+  };
+}
+
+function getUnique(events: ObservationEvent[], key: "requirement" | "area" | "jobRole" | "uniformType"): string[] {
+  return [...new Set(events.map((event) => event[key]))].sort();
+}
+
+function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" }) {
+  const paths = {
+    shield: <><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z" /><path d="m9 12 2 2 4-4" /></>,
+    list: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
+    chevron: <path d="m9 18 6-6-6-6" />,
+    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+  };
+
+  return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+}
+
+function App() {
+  const [events, setEvents] = useState(loadObservationEvents);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(() =>
+    loadObservationEvents().find((event) => event.currentLabel === "Non-compliant")?.id ?? null,
+  );
+  const [draftLabel, setDraftLabel] = useState<ObservationEvent["currentLabel"]>("Non-compliant");
+  const [role, setRole] = useState<"Reviewer" | "Admin" | "Read-only">("Reviewer");
+  const [feedback, setFeedback] = useState("");
+
+  const filteredEvents = events.filter((event) => {
+    if (filters.label === "Non-compliant" && event.currentLabel !== "Non-compliant") return false;
+    if (filters.label === "Compliant" && event.currentLabel !== "Compliant") return false;
+    if (filters.reviewStatus !== "All statuses" && event.reviewStatus !== filters.reviewStatus) return false;
+    if (filters.requirement !== "All requirements" && event.requirement !== filters.requirement) return false;
+    if (filters.area !== "All areas" && event.area !== filters.area) return false;
+    if (filters.jobRole !== "All roles" && event.jobRole !== filters.jobRole) return false;
+    if (filters.uniformType !== "All uniform types" && event.uniformType !== filters.uniformType) return false;
+
+    const eventTime = new Date(event.happenedAt).getTime();
+    if (filters.from && eventTime < new Date(filters.from).getTime()) return false;
+    if (filters.to && eventTime > new Date(filters.to).getTime()) return false;
+
+    const search = filters.search.trim().toLowerCase();
+    return !search || [event.id, event.requirement, event.area, event.camera, event.jobRole, event.uniformType]
+      .some((value) => value.toLowerCase().includes(search));
+  });
+
+  const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+  const todayLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date());
+
+  function updateFilter<K extends keyof ObservationFilters>(key: K, value: ObservationFilters[K]) {
+    setFilters((current) => ({ ...current, [key]: value }));
+  }
+
+  function persistEvents(nextEvents: ObservationEvent[], successMessage: string) {
+    setEvents(nextEvents);
+    setFeedback(saveObservationEvents(nextEvents) ? successMessage : "Could not save this change in this browser.");
+  }
+
+  function openEvent(event: ObservationEvent) {
+    setSelectedEventId(event.id);
+    setDraftLabel(event.currentLabel);
+    setFeedback("");
+  }
+
+  function correctSelectedEvent(event: ObservationEvent) {
+    if (role === "Read-only") return;
+    const nextEvents = events.map((item) => item.id === event.id
+      ? {
+          ...item,
+          currentLabel: draftLabel,
+          reviewStatus: "Corrected" as const,
+          correctedBy: role === "Admin" ? "J. Rivera" : "A. Chen",
+          correctedAt: new Date().toISOString(),
+        }
+      : item);
+    persistEvents(nextEvents, "Label updated and saved in this browser.");
+  }
+
+  function updateReviewStatus(event: ObservationEvent, status: ObservationEvent["reviewStatus"]) {
+    if (role === "Read-only") return;
+    const nextEvents = events.map((item) => item.id === event.id ? { ...item, reviewStatus: status } : item);
+    persistEvents(nextEvents, `Review status changed to ${status.toLowerCase()}.`);
+  }
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main">Skip to main content</a>
+      <aside className="sidebar">
+        <a className="brand" href="#main" aria-label="Kitchen Monitor home">
+          <span className="brand-mark"><Icon name="shield" /></span>
+          <span className="brand-copy"><strong>Kitchen Monitor</strong><small>School operations</small></span>
+        </a>
+        <div className="workspace-switcher">
+          <span className="workspace-avatar">SC</span>
+          <span><strong>Springfield Campus</strong><small>School workspace</small></span>
+        </div>
+        <nav aria-label="Primary navigation" className="primary-nav">
+          <p className="nav-label">WORKSPACE</p>
+          <a className="nav-link active" href="#events" aria-current="page">
+            <Icon name="list" /><span>Event review</span><span className="nav-count">{events.filter((event) => event.reviewStatus === "New").length}</span>
+          </a>
+        </nav>
+        <div className="sidebar-foot">
+          <div className="demo-indicator"><span className="status-dot green" /> Sample events loaded</div>
+          <span className="sidebar-version">Review workspace · Demo data</span>
+        </div>
+      </aside>
+
+      <main className="main-content" id="main">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>Event review</strong></div>
+          <div className="topbar-actions">
+            <span className="data-mode"><span className="status-dot green" /> Sample data</span>
+            <label className="demo-role"><span>Demo role</span><select aria-label="Demo role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option>Reviewer</option><option>Admin</option><option>Read-only</option></select></label>
+            <div className="user-menu">
+              <span className="user-avatar">{role === "Admin" ? "JR" : "AC"}</span><span className="user-copy"><strong>{role === "Admin" ? "J. Rivera" : "A. Chen"}</strong><small>{role}</small></span>
+            </div>
+          </div>
+        </header>
+
+        <div className="page-content" id="events">
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow"><span className="live-dot" /> KITCHEN COMPLIANCE</div>
+              <h1>Event review</h1>
+              <p className="page-subtitle">Review protective-equipment observations captured across your kitchen areas.</p>
+            </div>
+            <div className="heading-meta"><span className="date-stamp"><Icon name="calendar" /> Today, {todayLabel}</span></div>
+          </div>
+
+          <section className="queue-summary" aria-label="Event queue summary">
+            <div className="summary-main"><span className="summary-icon"><Icon name="list" /></span><span><strong>{filteredEvents.length} events</strong><small>in this view</small></span></div>
+            <span className="summary-divider" />
+            <div className="summary-metric"><span className="metric-value alert-text">{events.filter((event) => event.reviewStatus === "New").length}</span><span>Need review</span></div>
+            <span className="summary-divider" />
+            <div className="summary-metric"><span className="metric-value">{events.filter((event) => event.reviewStatus === "Reviewed").length}</span><span>Reviewed today</span></div>
+          </section>
+
+          <section className="review-workspace" aria-label="Observation Event review">
+            <div className="event-list-panel">
+              <div className="panel-heading">
+                <div><h2>Observation Events</h2><p>Latest camera assessments</p></div>
+                <span className="count-pill">{filteredEvents.length} shown</span>
+              </div>
+
+              <div className="assessment-tabs" role="group" aria-label="Filter by assessment">
+                {(["Non-compliant", "All events", "Compliant"] as const).map((label) => (
+                  <button
+                    className={filters.label === label ? "assessment-tab selected" : "assessment-tab"}
+                    key={label}
+                    type="button"
+                    aria-pressed={filters.label === label}
+                    onClick={() => updateFilter("label", label)}
+                  >
+                    {label === "Non-compliant" && <span className="tab-indicator danger" />}
+                    {label === "Compliant" && <span className="tab-indicator success" />}
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="filter-toolbar">
+                  <label className="search-control">
+                  <Icon name="search" />
+                  <span className="visually-hidden">Search events</span>
+                  <input value={filters.search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="Search events" />
+                </label>
+                <label className="filter-control"><span className="visually-hidden">Requirement</span><select aria-label="Requirement" value={filters.requirement} onChange={(event) => updateFilter("requirement", event.target.value)}><option>All requirements</option>{getUnique(events, "requirement").map((value) => <option key={value}>{value}</option>)}</select></label>
+                <label className="filter-control"><span className="visually-hidden">Kitchen Area</span><select aria-label="Kitchen Area" value={filters.area} onChange={(event) => updateFilter("area", event.target.value)}><option>All areas</option>{getUnique(events, "area").map((value) => <option key={value}>{value}</option>)}</select></label>
+                <label className="filter-control"><span className="visually-hidden">Review status</span><select aria-label="Review status filter" value={filters.reviewStatus} onChange={(event) => updateFilter("reviewStatus", event.target.value as ObservationFilters["reviewStatus"])}><option>All statuses</option><option>New</option><option>Reviewed</option><option>Corrected</option></select></label>
+                <details className="more-filters">
+                  <summary>More filters</summary>
+                  <div className="more-filters-menu">
+                    <label>Job Role<select aria-label="Job Role" value={filters.jobRole} onChange={(event) => updateFilter("jobRole", event.target.value)}><option>All roles</option>{getUnique(events, "jobRole").map((value) => <option key={value}>{value}</option>)}</select></label>
+                    <label>Uniform Type<select aria-label="Uniform Type" value={filters.uniformType} onChange={(event) => updateFilter("uniformType", event.target.value)}><option>All uniform types</option>{getUnique(events, "uniformType").map((value) => <option key={value}>{value}</option>)}</select></label>
+                    <label>From<input aria-label="From date and time" type="datetime-local" value={filters.from} onChange={(event) => updateFilter("from", event.target.value)} /></label>
+                    <label>To<input aria-label="To date and time" type="datetime-local" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} /></label>
+                  </div>
+                </details>
+              </div>
+
+              <div className="table-scroll-region">
+                <table className="event-table">
+                  <thead><tr><th scope="col">Observation</th><th scope="col">Kitchen area</th><th scope="col">Time</th><th scope="col">Assessment</th><th scope="col">Review</th><th scope="col"><span className="visually-hidden">Open</span></th></tr></thead>
+                  <tbody>
+                    {filteredEvents.map((event) => {
+                      const { date, time } = formatDateTime(event.happenedAt);
+                      return (
+                        <tr className={selectedEventId === event.id ? "event-row selected" : "event-row"} key={event.id} aria-selected={selectedEventId === event.id}>
+                          <td className="observation-cell"><button className="event-open-button" type="button" onClick={() => openEvent(event)} aria-label={`Open ${event.id}, ${event.requirement}, ${event.currentLabel}`}><span className={`requirement-icon requirement-${event.requirement.toLowerCase().replaceAll(" ", "-")}`}>{event.requirement.slice(0, 1)}</span><span><strong>{event.requirement}</strong><small>{event.camera} · {event.id}</small></span></button></td>
+                          <td className="area-cell"><span>{event.area}</span><small>{event.jobRole} · {event.uniformType}</small></td>
+                          <td className="time-cell"><span>{time}</span><small>{date}</small></td>
+                          <td><span className={`label-badge label-${event.currentLabel.toLowerCase()}`}>{event.currentLabel}</span></td>
+                          <td><span className={`review-badge review-${event.reviewStatus.toLowerCase()}`}><span className="badge-dot" />{event.reviewStatus}</span></td>
+                          <td><button className="row-chevron" type="button" aria-label={`View ${event.id} details`} onClick={() => openEvent(event)}><Icon name="chevron" /></button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {filteredEvents.length === 0 && <div className="empty-state"><span className="empty-icon"><Icon name="search" /></span><strong>No events match these filters</strong><p>Try changing the assessment or clearing a filter.</p></div>}
+              </div>
+              <div className="table-footer"><span>Showing <strong>{filteredEvents.length}</strong> of <strong>{events.length}</strong> sample events</span><button className="text-button" type="button" onClick={() => setFilters(emptyFilters)}>Clear filters</button></div>
+            </div>
+
+            <aside className="detail-panel" aria-label="Event details">
+              {selectedEvent ? (
+                <>
+                  <div className="detail-header"><div><span className="detail-eyebrow">EVENT DETAILS</span><h2>{selectedEvent.id}</h2></div><button className="icon-button close-detail" type="button" aria-label="Close event details" onClick={() => setSelectedEventId(null)}><Icon name="close" /></button></div>
+                  <div className="detail-content">
+                    <div className="detail-event-title"><span role="status" aria-label="Current assessment" className={`label-badge label-${selectedEvent.currentLabel.toLowerCase()}`}>{selectedEvent.currentLabel}</span><span className="detail-time">{formatDateTime(selectedEvent.happenedAt).time} · {formatDateTime(selectedEvent.happenedAt).date}</span></div>
+                    {selectedEvent.frame ? <div className="evidence-frame"><img src={selectedEvent.frame} alt={`Full captured camera frame from ${selectedEvent.camera}`} /><span className="frame-tag">FULL FRAME · {selectedEvent.camera}</span></div> : <div className="no-frame"><span className="no-frame-icon"><Icon name="shield" /></span><strong>No frame saved</strong><span>Frames are retained for Violation Events only.</span></div>}
+                    <dl className="event-metadata">
+                      <div><dt>Requirement</dt><dd>{selectedEvent.requirement}</dd></div>
+                      <div><dt>Kitchen area</dt><dd>{selectedEvent.area}</dd></div>
+                      <div><dt>Camera</dt><dd>{selectedEvent.camera}</dd></div>
+                      <div><dt>Staff category</dt><dd>{selectedEvent.jobRole} · {selectedEvent.uniformType}</dd></div>
+                      <div><dt>Original model label</dt><dd>{selectedEvent.originalLabel} <span className="confidence">{selectedEvent.confidence}% confidence</span></dd></div>
+                      <div><dt>Model</dt><dd>{selectedEvent.modelName}</dd></div>
+                    </dl>
+                    {selectedEvent.correctedBy && selectedEvent.correctedAt && <div className="audit-entry"><span className="audit-check">✓</span><span><strong>Corrected by {selectedEvent.correctedBy}</strong><small>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedEvent.correctedAt))}</small></span></div>}
+                    <div className="review-status-card"><div><span className="status-dot amber" /><span><strong>Review status</strong><small>Current queue state</small></span></div><label className="visually-hidden" htmlFor="review-status">Review status</label><select id="review-status" aria-label="Review status" value={selectedEvent.reviewStatus} disabled={role === "Read-only"} onChange={(event) => updateReviewStatus(selectedEvent, event.target.value as ObservationEvent["reviewStatus"])}><option>New</option><option>Reviewed</option><option>Corrected</option></select></div>
+                    {role !== "Read-only" ? <form className="correction-form" onSubmit={(event) => { event.preventDefault(); correctSelectedEvent(selectedEvent); }}>
+                      <label htmlFor="corrected-label">Corrected label</label>
+                      <select id="corrected-label" aria-label="Corrected label" value={draftLabel} onChange={(event) => setDraftLabel(event.target.value as ObservationEvent["currentLabel"])}><option>Compliant</option><option>Non-compliant</option><option>Uncertain</option></select>
+                      <p>The original Model label stays in the event history.</p>
+                      {feedback && <p className={feedback.startsWith("Could") ? "save-feedback error" : "save-feedback success"} role="status" aria-label="Save feedback" aria-live="polite">{feedback}</p>}
+                      <button className="save-correction" type="submit">Save correction</button>
+                    </form> : <p className="read-only-note">Read-only access · corrections are disabled.</p>}
+                    {role === "Read-only" && feedback && <div className="sr-only" role="status" aria-label="Save feedback" aria-live="polite">{feedback}</div>}
+                  </div>
+                </>
+              ) : (
+                <div className="detail-empty"><span className="detail-empty-icon"><Icon name="list" /></span><strong>Select an event</strong><p>Choose an Observation Event to review its details and evidence.</p></div>
+              )}
+            </aside>
+          </section>
+
+          <footer className="page-footer"><span>Observation results support review and are not a substitute for staff supervision.</span><span>All times shown in local time</span></footer>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default App;
