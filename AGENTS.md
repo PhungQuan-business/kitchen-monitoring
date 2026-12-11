@@ -2,24 +2,47 @@
 
 ## Project Structure & Module Organization
 
-This repository does not yet contain application source code, tests, or build configuration. The product being planned is a school-kitchen monitoring web application. As implementation begins, keep application code in a clearly named source directory (such as `src/`), tests alongside modules or under `tests/`, and static assets in `public/` or `assets/`. Keep repository-specific agent skills under `.agents/skills/`; do not place application code there.
+- `src/domain/` contains domain types; `src/data/` contains sample Observation Events and browser-local persistence.
+- `src/App.tsx`, `src/main.tsx`, and `src/styles.css` implement and start the React interface.
+- `public/frames/` contains static sample frame illustrations; `tests/` contains Playwright acceptance tests.
+- `docs/adr/` stores architecture decisions, `docs/agents/` stores engineering-skill configuration, and `.agents/skills/` contains repository skills.
 
 ## Build, Test, and Development Commands
 
-No build system or package manager is configured yet, so there are currently no project run, build, or test commands. When choosing the application stack, add its standard scripts to the project manifest and document the exact install, development, build, lint, and test commands here. Run the relevant checks before submitting changes.
+- `npm ci` installs the locked dependencies.
+- `npm run dev` starts the Vite development server.
+- `npm run typecheck` checks TypeScript without emitting files.
+- `npm test` runs Playwright tests. Install Chromium first with `npx playwright install chromium` if needed.
+- `npm run build` type-checks and builds to `dist/`; `npm run preview` serves that build locally.
 
 ## Coding Style & Naming Conventions
 
-No formatter or language conventions have been established. Follow the formatter and lint rules adopted with the application stack, and commit their configuration so contributors get consistent results. Use descriptive names: PascalCase for UI components, camelCase for variables and functions, and kebab-case for route and asset filenames unless the chosen framework specifies otherwise. Keep camera, area, event, and model concerns in separate modules as the codebase grows.
+Use strict TypeScript and React function components. Use PascalCase for components and types, camelCase for values and functions, and kebab-case for static asset filenames. Keep domain types, sample data, and interface code in their existing areas. No formatter or linter is configured; preserve the surrounding style and run typecheck and tests before submitting.
 
 ## Testing Guidelines
 
-There is no test framework or coverage target yet. Add tests with the application stack and document how to run them. Cover core behavior such as event filtering and label edits, camera-to-area assignment, and role-restricted model selection. Use clear test names that describe the behavior being checked.
+Use Playwright browser tests in `tests/*.spec.ts`. Test user-visible behavior through the interface, including filtering, label corrections, review status, and role-gated controls. Run `npm test`; do not test private implementation details.
 
-## Commit & Pull Request Guidelines
+## Gitflow Branch & Pull Request Workflow
 
-No Git history is available to establish commit conventions. Use short, imperative commit subjects (for example, `Add event status filters`). Pull requests should explain the user-visible change, list validation performed, link any related issue, and include screenshots for UI changes.
+- `main` contains released code; `develop` is the integration branch.
+- Create `feature/<issue>-<slug>` from `develop` and open a PR back to `develop`.
+- Create `release/<version>` from `develop`; stabilize it, merge it to `main`, tag the release, then merge it back to `develop`.
+- Create `hotfix/<issue>-<slug>` from `main`; merge it to `main`, tag the fix, then merge it back to `develop`.
+- Do not commit or push directly to `main` or `develop`. Use PRs with a summary, linked issue, checks performed, and screenshots for UI changes.
+- Keep branch names lowercase and descriptive. Use short imperative commit subjects, such as `Add event status filters`.
+- Check `git status` before switching branches and preserve unrelated user changes. If `develop` is missing, report that Gitflow setup is incomplete rather than treating `main` as `develop`.
 
 ## Security & Configuration
 
-Do not commit camera stream credentials, staff personal data, captured frames, or production secrets. Use environment-based configuration and provide a sanitized example file when backend configuration is introduced. Restrict model administration and event identity annotations to authorized roles.
+Do not commit camera credentials, staff personal data, captured frames, or production secrets. Use environment-based configuration and sanitized examples when backend configuration is introduced. Enforce privileged operations through authenticated server-side authorization; the current demo role selector is for UI preview only.
+
+## Agent skills
+
+### Issue tracker
+
+Issues for this repo live in GitHub Issues; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+This is a single-context repo with a root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
