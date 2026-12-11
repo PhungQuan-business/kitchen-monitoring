@@ -69,6 +69,8 @@ function App() {
 
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
   const todayLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date());
+  const demoName = role === "Admin" ? "Demo Admin" : "Demo Reviewer";
+  const demoInitials = role === "Admin" ? "DA" : "DR";
 
   function updateFilter<K extends keyof ObservationFilters>(key: K, value: ObservationFilters[K]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -92,7 +94,7 @@ function App() {
           ...item,
           currentLabel: draftLabel,
           reviewStatus: "Corrected" as const,
-          correctedBy: role === "Admin" ? "J. Rivera" : "A. Chen",
+          correctedBy: demoName,
           correctedAt: new Date().toISOString(),
         }
       : item);
@@ -133,11 +135,9 @@ function App() {
         <header className="topbar">
           <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>Event review</strong></div>
           <div className="topbar-actions">
+            <div className="user-menu"><span className="user-avatar">{demoInitials}</span><span className="user-copy"><strong>{demoName}</strong><small>{role}</small></span></div>
             <span className="data-mode"><span className="status-dot green" /> Sample data</span>
             <label className="demo-role"><span>Demo role</span><select aria-label="Demo role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option>Reviewer</option><option>Admin</option><option>Read-only</option></select></label>
-            <div className="user-menu">
-              <span className="user-avatar">{role === "Admin" ? "JR" : "AC"}</span><span className="user-copy"><strong>{role === "Admin" ? "J. Rivera" : "A. Chen"}</strong><small>{role}</small></span>
-            </div>
           </div>
         </header>
 

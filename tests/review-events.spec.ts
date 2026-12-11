@@ -22,13 +22,13 @@ test("reviewer can correct an Observation Event and keep the original Model labe
   const details = page.getByRole("complementary", { name: "Event details" });
   await expect(details.getByRole("status", { name: "Current assessment" })).toHaveText("Compliant");
   await expect(details.getByText("Original model label", { exact: true }).locator("xpath=.." )).toContainText("Non-compliant");
-  await expect(details.getByText(/Corrected by A\. Chen/)).toBeVisible();
+  await expect(details.getByText(/Corrected by Demo Reviewer/)).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "All events" }).click();
   await page.getByRole("button", { name: /Open EV-1042/ }).click();
   await expect(details.getByRole("status", { name: "Current assessment" })).toHaveText("Compliant");
-  await expect(details.getByText(/Corrected by A\. Chen/)).toBeVisible();
+  await expect(details.getByText(/Corrected by Demo Reviewer/)).toBeVisible();
 });
 
 test("reviewer can combine event filters and reset to the default violation queue", async ({ page }) => {
