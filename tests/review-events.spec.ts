@@ -21,6 +21,7 @@ test("reviewer can correct an Observation Event and keep the original Model labe
   await expect(page.getByRole("status", { name: "Save feedback" })).toContainText("Label updated");
   const details = page.getByRole("complementary", { name: "Event details" });
   await expect(details.getByRole("status", { name: "Current assessment" })).toHaveText("Compliant");
+  await expect(details.getByLabel("Review status", { exact: true })).toHaveValue("Corrected");
   await expect(details.getByText("Original model label", { exact: true }).locator("xpath=.." )).toContainText("Non-compliant");
   await expect(details.getByText(/Corrected by Demo Reviewer/)).toBeVisible();
 
@@ -41,7 +42,7 @@ test("reviewer can combine event filters and reset to the default violation queu
   await page.getByLabel("Job Role").selectOption("Cook");
   await page.getByLabel("Uniform Type").selectOption("Chef coat");
   await page.getByLabel("From date and time").fill("2026-12-11T06:00");
-  await page.getByLabel("To date and time").fill("2026-12-11T07:00");
+  await page.getByLabel("To date and time").fill("2026-12-11T06:42");
   await page.getByLabel("Search events").fill("EV-1042");
 
   await expect(page.getByRole("row", { name: /EV-1042/ })).toBeVisible();
@@ -69,10 +70,13 @@ test("admins and reviewers can edit labels while read-only users cannot", async 
 test("reviewer can change an event's review status", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Open EV-1042/ }).click();
-  await page.getByLabel("Review status", { exact: true }).selectOption("Reviewed");
+  const reviewStatus = page.getByLabel("Review status", { exact: true });
+  await expect(reviewStatus.getByRole("option", { name: "Corrected" })).toHaveCount(0);
+  await reviewStatus.selectOption("Reviewed");
 
   await expect(page.getByRole("status", { name: "Save feedback" })).toContainText("Review status changed to reviewed");
-  await expect(page.getByLabel("Review status", { exact: true })).toHaveValue("Reviewed");
+  await expect(reviewStatus).toHaveValue("Reviewed");
+  await expect(reviewStatus.getByRole("option", { name: "Corrected" })).toHaveCount(0);
 });
 
 test("reviewer cannot save an unchanged label as a correction", async ({ page }) => {

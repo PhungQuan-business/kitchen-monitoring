@@ -40,10 +40,11 @@ function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "clos
 }
 
 function App() {
-  const [events, setEvents] = useState(loadObservationEvents);
+  const [initialEvents] = useState(loadObservationEvents);
+  const [events, setEvents] = useState(initialEvents);
   const [filters, setFilters] = useState(emptyFilters);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(() =>
-    loadObservationEvents().find((event) => event.currentLabel === "Non-compliant")?.id ?? null,
+    initialEvents.find((event) => event.currentLabel === "Non-compliant")?.id ?? null,
   );
   const [draftLabel, setDraftLabel] = useState<ObservationEvent["currentLabel"]>("Non-compliant");
   const [role, setRole] = useState<"Reviewer" | "Admin" | "Read-only">("Reviewer");
@@ -60,7 +61,7 @@ function App() {
 
     const eventTime = new Date(event.happenedAt).getTime();
     if (filters.from && eventTime < new Date(filters.from).getTime()) return false;
-    if (filters.to && eventTime > new Date(filters.to).getTime()) return false;
+    if (filters.to && eventTime > new Date(filters.to).getTime() + 59_999) return false;
 
     const search = filters.search.trim().toLowerCase();
     return !search || [event.id, event.requirement, event.area, event.camera, event.jobRole, event.uniformType]
@@ -242,11 +243,11 @@ function App() {
                       <div><dt>Model</dt><dd>{selectedEvent.modelName}</dd></div>
                     </dl>
                     {selectedEvent.correctedBy && selectedEvent.correctedAt && <div className="audit-entry"><span className="audit-check">✓</span><span><strong>Corrected by {selectedEvent.correctedBy}</strong><small>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedEvent.correctedAt))}</small></span></div>}
-                    <div className="review-status-card"><div><span className="status-dot amber" /><span><strong>Review status</strong><small>Current queue state</small></span></div><label className="visually-hidden" htmlFor="review-status">Review status</label><select id="review-status" aria-label="Review status" value={selectedEvent.reviewStatus} disabled={role === "Read-only"} onChange={(event) => updateReviewStatus(selectedEvent, event.target.value as ObservationEvent["reviewStatus"])}><option>New</option><option>Reviewed</option><option>Corrected</option></select></div>
+                    <div className="review-status-card"><div><span className="status-dot amber" /><span><strong>Review status</strong><small>Current queue state</small></span></div><label className="visually-hidden" htmlFor="review-status">Review status</label><select id="review-status" aria-label="Review status" value={selectedEvent.reviewStatus} disabled={role === "Read-only"} onChange={(event) => updateReviewStatus(selectedEvent, event.target.value as ObservationEvent["reviewStatus"])}><option>New</option><option>Reviewed</option>{selectedEvent.correctedBy && selectedEvent.correctedAt && <option>Corrected</option>}</select></div>
                     {role !== "Read-only" ? <form className="correction-form" onSubmit={(event) => { event.preventDefault(); correctSelectedEvent(selectedEvent); }}>
                       <label htmlFor="corrected-label">Corrected label</label>
                       <select id="corrected-label" aria-label="Corrected label" value={draftLabel} onChange={(event) => setDraftLabel(event.target.value as ObservationEvent["currentLabel"])}><option>Compliant</option><option>Non-compliant</option><option>Uncertain</option></select>
-                      <p>The original Model label stays in the event history.</p>
+                      <p>The original Model label stays in the event history. Saving a changed label marks the event Corrected.</p>
                       {feedback && <p className={feedback.startsWith("Could") ? "save-feedback error" : "save-feedback success"} role="status" aria-label="Save feedback" aria-live="polite">{feedback}</p>}
                       <button className="save-correction" type="submit" disabled={draftLabel === selectedEvent.currentLabel}>Save correction</button>
                     </form> : <p className="read-only-note">Read-only access · corrections are disabled.</p>}
