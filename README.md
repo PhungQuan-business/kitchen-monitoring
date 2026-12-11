@@ -51,6 +51,8 @@ npm run dev:connector
 
 Open the local URL printed by Vite (typically `http://localhost:5173`). In Cameras & Areas, admins can test HTTP endpoints and public RTSP streams such as the [Wowza RTSP test stream](https://www.wowza.com/developer/rtsp-stream-test). Public test URLs can change; copy the current RTSP URL from the provider page. The connector listens on `127.0.0.1:4174` and checks RTSP `OPTIONS`/`DESCRIBE` or an HTTP range request. It does not retain frames or credentials. Camera status and last-frame values remain sample data; a successful connection test does not mean video is being processed. Camera previews still show sample frames. The connector is a local development tool, not a production service. Review changes, identity annotations, Kitchen Areas, Cameras, and monitoring configuration are stored only in the current browser. Demo role selection is not authentication or a production permission boundary.
 
+Observation Event metadata and Violation Event frames have separate retention settings under Monitoring Setup. Defaults are 365 days for metadata and 30 days for frames; frame retention must not exceed metadata retention. Expired data is pruned when the app loads or an admin saves retention settings. Browser-local storage cannot run cleanup while the app is closed.
+
 ## Checks and production build
 
 ```bash

@@ -1,6 +1,9 @@
 import type { ObservationEvent } from "../domain/observation-event";
+import type { ObservationRetentionSettings } from "../domain/retention-settings";
+import { loadObservationRetentionSettings } from "./retention-settings";
 
 const storageKey = "kitchen-monitoring.observation-events.v1";
+const dayInMilliseconds = 24 * 60 * 60 * 1000;
 
 export const sampleEvents: ObservationEvent[] = [
   {
@@ -84,6 +87,7 @@ function isObservationEvent(value: unknown): value is ObservationEvent {
   return (
     typeof event.id === "string" &&
     typeof event.happenedAt === "string" &&
+    Number.isFinite(Date.parse(event.happenedAt)) &&
     typeof event.requirement === "string" &&
     typeof event.originalLabel === "string" &&
     typeof event.currentLabel === "string"
@@ -93,14 +97,57 @@ function isObservationEvent(value: unknown): value is ObservationEvent {
 export function loadObservationEvents(): ObservationEvent[] {
   try {
     const saved = window.localStorage.getItem(storageKey);
-    if (!saved) return sampleEvents;
+    if (!saved) return pruneExpiredObservationEvents(sampleEvents, loadObservationRetentionSettings());
     const parsed: unknown = JSON.parse(saved);
-    return Array.isArray(parsed) && parsed.every(isObservationEvent)
-      ? parsed
-      : sampleEvents;
+    if (!Array.isArray(parsed) || !parsed.every(isObservationEvent)) {
+      return pruneExpiredObservationEvents(sampleEvents, loadObservationRetentionSettings());
+    }
+    const retained = pruneExpiredObservationEvents(parsed, loadObservationRetentionSettings());
+    if (hasExpiredData(parsed, retained)) saveObservationEvents(retained);
+    return retained;
   } catch {
-    return sampleEvents;
+    return pruneExpiredObservationEvents(sampleEvents, loadObservationRetentionSettings());
   }
+}
+
+export function pruneExpiredObservationEvents(
+  events: ObservationEvent[],
+  settings: ObservationRetentionSettings,
+  now = Date.now(),
+): ObservationEvent[] {
+  return events.flatMap((event) => {
+    let retainedEvent = event;
+    if (retainedEvent.frame && retainedEvent.originalLabel !== "Non-compliant") {
+      retainedEvent = { ...retainedEvent };
+      delete retainedEvent.frame;
+    }
+    const happenedAt = Date.parse(retainedEvent.happenedAt);
+    if (!Number.isFinite(happenedAt)) return [retainedEvent];
+    const age = now - happenedAt;
+    if (age >= settings.eventMetadataDays * dayInMilliseconds) return [];
+    if (!retainedEvent.frame || age < settings.violationFrameDays * dayInMilliseconds) return [retainedEvent];
+    retainedEvent = { ...retainedEvent };
+    delete retainedEvent.frame;
+    return [retainedEvent];
+  });
+}
+
+export function applyObservationEventRetention(settings: ObservationRetentionSettings): boolean {
+  try {
+    const saved = window.localStorage.getItem(storageKey);
+    if (!saved) return true;
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed) || !parsed.every(isObservationEvent)) return false;
+    const retained = pruneExpiredObservationEvents(parsed, settings);
+    return !hasExpiredData(parsed, retained) || saveObservationEvents(retained);
+  } catch {
+    return false;
+  }
+}
+
+function hasExpiredData(events: ObservationEvent[], retained: ObservationEvent[]): boolean {
+  return events.length !== retained.length || events.some((event, index) =>
+    event.id !== retained[index]?.id || event.frame !== retained[index]?.frame);
 }
 
 export function saveObservationEvents(events: ObservationEvent[]): boolean {

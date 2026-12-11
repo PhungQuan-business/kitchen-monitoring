@@ -96,6 +96,7 @@ function App() {
 
   function openEventReview() {
     setMonitoringConfig(loadMonitoringConfiguration());
+    setEvents(loadObservationEvents());
     setActivePage("events");
   }
 
@@ -321,7 +322,7 @@ function App() {
                   <div className="detail-header"><div><span className="detail-eyebrow">EVENT DETAILS</span><h2>{selectedEvent.id}</h2></div><button className="icon-button close-detail" type="button" aria-label="Close event details" onClick={() => setSelectedEventId(null)}><Icon name="close" /></button></div>
                   <div className="detail-content">
                     <div className="detail-event-title"><span role="status" aria-label="Current assessment" className={`label-badge label-${selectedEvent.currentLabel.toLowerCase()}`}>{selectedEvent.currentLabel}</span><span className="detail-time">{formatDateTime(selectedEvent.happenedAt).time} · {formatDateTime(selectedEvent.happenedAt).date}</span></div>
-                    {selectedEvent.frame ? <div className="evidence-frame"><img src={selectedEvent.frame} alt={`Full captured camera frame from ${selectedEvent.camera}`} /><span className="frame-tag">FULL FRAME · {selectedEvent.camera}</span></div> : <div className="no-frame"><span className="no-frame-icon"><Icon name="shield" /></span><strong>No frame saved</strong><span>Frames are retained for Violation Events only.</span></div>}
+                    {selectedEvent.frame ? <div className="evidence-frame"><img src={selectedEvent.frame} alt={`Full captured camera frame from ${selectedEvent.camera}`} /><span className="frame-tag">FULL FRAME · {selectedEvent.camera}</span></div> : <div className="no-frame"><span className="no-frame-icon"><Icon name="shield" /></span><strong>No frame saved</strong><span>Frames are kept only for Violation Events and expire according to retention settings.</span></div>}
                     <dl className="event-metadata">
                       <div><dt>Requirement</dt><dd>{selectedEvent.requirement}</dd></div>
                       <div><dt>Kitchen area</dt><dd>{selectedEvent.area}</dd></div>
