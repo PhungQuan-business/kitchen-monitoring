@@ -15,6 +15,7 @@ test("reviewer can correct an Observation Event and keep the original Model labe
 
   await expect(page.getByRole("img", { name: /Full captured camera frame/ })).toBeVisible();
   await page.getByLabel("Corrected label").selectOption("Compliant");
+  await expect(page.getByRole("button", { name: "Save correction" })).toBeEnabled();
   await page.getByRole("button", { name: "Save correction" }).click();
 
   await expect(page.getByRole("status", { name: "Save feedback" })).toContainText("Label updated");
@@ -72,6 +73,15 @@ test("reviewer can change an event's review status", async ({ page }) => {
 
   await expect(page.getByRole("status", { name: "Save feedback" })).toContainText("Review status changed to reviewed");
   await expect(page.getByLabel("Review status", { exact: true })).toHaveValue("Reviewed");
+});
+
+test("reviewer cannot save an unchanged label as a correction", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Open EV-1042/ }).click();
+
+  await expect(page.getByLabel("Corrected label")).toHaveValue("Non-compliant");
+  await expect(page.getByRole("button", { name: "Save correction" })).toBeDisabled();
+  await expect(page.getByText(/Corrected by/)).toHaveCount(0);
 });
 
 test("event review stays within the viewport from phone through desktop widths", async ({ page }) => {

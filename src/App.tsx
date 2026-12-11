@@ -86,7 +86,7 @@ function App() {
   }
 
   function correctSelectedEvent(event: ObservationEvent) {
-    if (role === "Read-only") return;
+    if (role === "Read-only" || draftLabel === event.currentLabel) return;
     const nextEvents = events.map((item) => item.id === event.id
       ? {
           ...item,
@@ -248,7 +248,7 @@ function App() {
                       <select id="corrected-label" aria-label="Corrected label" value={draftLabel} onChange={(event) => setDraftLabel(event.target.value as ObservationEvent["currentLabel"])}><option>Compliant</option><option>Non-compliant</option><option>Uncertain</option></select>
                       <p>The original Model label stays in the event history.</p>
                       {feedback && <p className={feedback.startsWith("Could") ? "save-feedback error" : "save-feedback success"} role="status" aria-label="Save feedback" aria-live="polite">{feedback}</p>}
-                      <button className="save-correction" type="submit">Save correction</button>
+                      <button className="save-correction" type="submit" disabled={draftLabel === selectedEvent.currentLabel}>Save correction</button>
                     </form> : <p className="read-only-note">Read-only access · corrections are disabled.</p>}
                     {role === "Read-only" && feedback && <div className="sr-only" role="status" aria-label="Save feedback" aria-live="polite">{feedback}</div>}
                   </div>

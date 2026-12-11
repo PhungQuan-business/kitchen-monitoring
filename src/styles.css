@@ -196,6 +196,7 @@ h1 { margin: 6px 0 4px; font-size: clamp(23px, 2.2vw, 29px); line-height: 1.15; 
 .save-correction { min-height: 36px; margin-top: 3px; border: 1px solid #4ade80; border-radius: 7px; color: #0f172a; background: #4ade80; font-size: 11px; font-weight: 700; transition: background .15s ease, transform .15s ease; }
 .save-correction:hover { background: #86efac; }
 .save-correction:active { transform: translateY(1px); }
+.save-correction:disabled { cursor: not-allowed; border-color: #3d4b60; color: #9aabc0; background: #263247; }
 .audit-entry { display: flex; align-items: center; gap: 9px; margin: 12px 0; padding: 9px 10px; border: 1px solid #2b5c4b; border-radius: 7px; color: #dcfce7; background: #17352e; }
 .audit-check { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #0f172a; background: #86efac; font-size: 12px; font-weight: 700; }
 .audit-entry > span:last-child { display: flex; flex-direction: column; gap: 3px; }
