@@ -53,6 +53,49 @@ test("admin can configure PPE checks and save the changes", async ({ page }) => 
   await expect(page.getByLabel("Gloves")).toBeChecked();
 });
 
+test("admin can retain event metadata longer than violation frames", async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = Date.now();
+    const createEvent = (id: string, ageInDays: number, frame?: string) => ({
+      id,
+      happenedAt: new Date(now - ageInDays * 24 * 60 * 60 * 1000).toISOString(),
+      area: "Test kitchen",
+      camera: "Test camera",
+      requirement: "Gloves",
+      jobRole: "Cook",
+      uniformType: "Chef coat",
+      originalLabel: "Non-compliant",
+      currentLabel: "Non-compliant",
+      reviewStatus: "New",
+      confidence: 90,
+      frame,
+      modelName: "Test Model",
+    });
+    localStorage.setItem("kitchen-monitoring.observation-events.v1", JSON.stringify([
+      createEvent("EV-RETAINED-METADATA", 5, "/frames/kitchen-cam-03.svg"),
+      createEvent("EV-EXPIRED-METADATA", 15),
+    ]));
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Demo role").selectOption("Admin");
+  await page.getByRole("button", { name: "Monitoring setup" }).click();
+  await page.getByLabel("Event metadata retention (days)").fill("10");
+  await page.getByLabel("Violation frame retention (days)").fill("2");
+  await page.getByRole("button", { name: "Save retention settings" }).click();
+  await expect(page.getByRole("status", { name: "Retention settings feedback" })).toContainText("saved");
+
+  await page.getByRole("button", { name: "Event review" }).click();
+  await expect(page.getByRole("button", { name: "Open EV-RETAINED-METADATA, Gloves, Non-compliant" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /EV-EXPIRED-METADATA/ })).toHaveCount(0);
+  await expect(page.getByText("No frame saved", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Open EV-RETAINED-METADATA, Gloves, Non-compliant" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /EV-EXPIRED-METADATA/ })).toHaveCount(0);
+  await expect(page.getByText("No frame saved", { exact: true })).toBeVisible();
+});
+
 test("configured Job Roles and Uniform Types are available in Observation Event filters", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Demo role").selectOption("Admin");

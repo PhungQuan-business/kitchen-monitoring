@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { loadMonitoringConfiguration, saveMonitoringConfiguration } from "./data/monitoring-configuration";
+import { applyObservationEventRetention } from "./data/observation-events";
+import { loadObservationRetentionSettings, saveObservationRetentionSettings } from "./data/retention-settings";
 import { availableModels, ppeChecks } from "./domain/monitoring-configuration";
+import { isObservationRetentionSettings } from "./domain/retention-settings";
 import type { MonitoringConfiguration } from "./domain/monitoring-configuration";
 
 type ClassificationKey = "jobRoles" | "uniformTypes";
@@ -47,6 +50,8 @@ export function MonitoringSettings() {
   // shortcut: settings stay in browser storage until shared admin and Model services exist.
   const [configuration, setConfiguration] = useState(loadMonitoringConfiguration);
   const [feedback, setFeedback] = useState("");
+  const [retentionSettings, setRetentionSettings] = useState(loadObservationRetentionSettings);
+  const [retentionFeedback, setRetentionFeedback] = useState("");
 
   function updateClassification(key: ClassificationKey, update: (values: string[]) => string[]) {
     setConfiguration((current) => ({ ...current, [key]: update(current[key]) }));
@@ -84,6 +89,20 @@ export function MonitoringSettings() {
     }
     setConfiguration(cleaned);
     setFeedback("Monitoring configuration saved.");
+  }
+
+  function saveRetentionSettings() {
+    if (!isObservationRetentionSettings(retentionSettings)) {
+      setRetentionFeedback("Frame retention must be from 1 day up to the metadata retention period.");
+      return;
+    }
+    if (!saveObservationRetentionSettings(retentionSettings)) {
+      setRetentionFeedback("Could not save retention settings in this browser.");
+      return;
+    }
+    setRetentionFeedback(applyObservationEventRetention(retentionSettings)
+      ? "Retention settings saved; expired data was removed where present."
+      : "Retention settings saved, but expired data could not be removed from this browser.");
   }
 
   return <div className="page-content monitoring-settings-page">
@@ -136,6 +155,16 @@ export function MonitoringSettings() {
         onAdd={(value) => addClassification("uniformTypes", value)}
       />
     </div>
+
+    <section className="retention-settings-card" aria-label="Observation Event retention">
+      <div><h2>Data retention</h2><p>Expired Observation Event metadata and Violation Event frames are removed when this app loads or these settings are saved. Frame retention cannot exceed metadata retention.</p></div>
+      {retentionFeedback && <p className={`settings-feedback ${retentionFeedback.startsWith("Could") || retentionFeedback.startsWith("Frame retention") || retentionFeedback.includes("could not") ? "error" : "success"}`} role="status" aria-label="Retention settings feedback">{retentionFeedback}</p>}
+      <label htmlFor="event-metadata-retention">Event metadata retention (days)</label>
+      <input id="event-metadata-retention" aria-label="Event metadata retention (days)" type="number" min="1" max="3650" step="1" value={retentionSettings.eventMetadataDays} onChange={(event) => { setRetentionSettings((settings) => ({ ...settings, eventMetadataDays: Number(event.target.value) })); setRetentionFeedback(""); }} />
+      <label htmlFor="violation-frame-retention">Violation frame retention (days)</label>
+      <input id="violation-frame-retention" aria-label="Violation frame retention (days)" type="number" min="1" max="3650" step="1" value={retentionSettings.violationFrameDays} onChange={(event) => { setRetentionSettings((settings) => ({ ...settings, violationFrameDays: Number(event.target.value) })); setRetentionFeedback(""); }} />
+      <button className="save-correction" type="button" onClick={saveRetentionSettings}>Save retention settings</button>
+    </section>
 
     <div className="settings-footer"><p>Configured Job Roles and Uniform Types are available in Observation Event filters and ready for dashboard filtering.</p><button className="save-correction" type="button" onClick={saveConfiguration}>Save monitoring configuration</button></div>
   </div>;
