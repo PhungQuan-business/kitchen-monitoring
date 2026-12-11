@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ObservationEvent, ObservationFilters } from "./domain/observation-event";
 import { loadObservationEvents, saveObservationEvents } from "./data/observation-events";
 import type { StaffMember } from "./domain/staff-member";
@@ -6,6 +6,9 @@ import { loadStaffMembers, saveStaffMembers } from "./data/staff-members";
 import { CameraManagement } from "./CameraManagement";
 import { MonitoringSettings } from "./MonitoringSettings";
 import { loadMonitoringConfiguration } from "./data/monitoring-configuration";
+import { loadInAppNotifications, loadViolationAlertConfiguration, saveInAppNotifications, syncViolationNotifications } from "./data/violation-alerts";
+import type { InAppNotification } from "./domain/violation-alert";
+import { demoReviewers } from "./domain/violation-alert";
 
 const emptyFilters: ObservationFilters = {
   label: "Non-compliant",
@@ -31,7 +34,7 @@ function getUnique(events: ObservationEvent[], key: "requirement" | "area" | "jo
   return [...new Set([...events.map((event) => event[key]), ...configuredValues])].sort();
 }
 
-function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" | "camera" | "settings" }) {
+function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "close" | "calendar" | "camera" | "settings" | "bell" }) {
   const paths = {
     shield: <><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z" /><path d="m9 12 2 2 4-4" /></>,
     list: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></>,
@@ -41,6 +44,7 @@ function Icon({ name }: { name: "shield" | "list" | "search" | "chevron" | "clos
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
     camera: <><path d="M4 7h3l1.5-2h7L17 7h3v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,
     settings: <><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9L16 20.7h-2.8l-.3-1.8a8 8 0 0 1-1.7-.6l-1.5.9-2-2 1-1.5a8 8 0 0 1-.6-1.7l-1.8-.3v-2.8l1.8-.3c.1-.6.3-1.1.6-1.6l-1-1.5 2-2 1.5.9c.5-.3 1.1-.5 1.7-.6l.3-1.8H16l.3 1.8c.6.1 1.1.3 1.6.6l1.6-.9 1.4 2.4-1.4 1.1.1.1" /></>,
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
   };
 
   return <svg aria-hidden="true" className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
@@ -51,6 +55,10 @@ function App() {
   const defaultSelectedEvent = initialEvents.find((event) => event.currentLabel === "Non-compliant") ?? null;
   const [events, setEvents] = useState(initialEvents);
   const [monitoringConfig, setMonitoringConfig] = useState(loadMonitoringConfiguration);
+  const [alertConfiguration, setAlertConfiguration] = useState(loadViolationAlertConfiguration);
+  const [notifications, setNotifications] = useState(loadInAppNotifications);
+  const [activeReviewerId, setActiveReviewerId] = useState("demo-reviewer");
+  const [showNotifications, setShowNotifications] = useState(false);
   const [staffMembers, setStaffMembers] = useState(loadStaffMembers);
   const [filters, setFilters] = useState(emptyFilters);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(defaultSelectedEvent?.id ?? null);
@@ -66,6 +74,10 @@ function App() {
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [showStaffManager, setShowStaffManager] = useState(false);
   const [activePage, setActivePage] = useState<"events" | "cameras" | "settings">("events");
+
+  useEffect(() => {
+    setNotifications(syncViolationNotifications(events, alertConfiguration));
+  }, [events, alertConfiguration]);
 
   const filteredEvents = events.filter((event) => {
     if (filters.label === "Non-compliant" && event.currentLabel !== "Non-compliant") return false;
@@ -87,8 +99,11 @@ function App() {
 
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
   const todayLabel = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date());
-  const demoName = role === "Admin" ? "Demo Admin" : "Demo Reviewer";
-  const demoInitials = role === "Admin" ? "DA" : "DR";
+  const activeReviewer = demoReviewers.find((reviewer) => reviewer.id === activeReviewerId) ?? demoReviewers[0];
+  const demoName = role === "Admin" ? "Demo Admin" : role === "Reviewer" ? activeReviewer.name : "Demo Viewer";
+  const demoInitials = role === "Admin" ? "DA" : role === "Reviewer" ? activeReviewer.name.split(" ").map((part) => part[0]).join("").slice(0, 2) : "DV";
+  const reviewerNotifications = notifications.filter((notification) => notification.recipientId === activeReviewerId);
+  const unreadNotificationCount = reviewerNotifications.filter((notification) => !notification.readAt).length;
 
   function updateFilter<K extends keyof ObservationFilters>(key: K, value: ObservationFilters[K]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -96,13 +111,35 @@ function App() {
 
   function openEventReview() {
     setMonitoringConfig(loadMonitoringConfiguration());
+    setAlertConfiguration(loadViolationAlertConfiguration());
     setEvents(loadObservationEvents());
     setActivePage("events");
   }
 
   function changeRole(nextRole: typeof role) {
     setRole(nextRole);
+    setShowNotifications(false);
     if (nextRole !== "Admin" && activePage === "settings") openEventReview();
+  }
+
+  function markNotificationRead(notification: InAppNotification) {
+    if (notification.readAt) return;
+    const nextNotifications = notifications.map((item) => item.id === notification.id
+      ? { ...item, readAt: new Date().toISOString() }
+      : item);
+    setNotifications(nextNotifications);
+    saveInAppNotifications(nextNotifications);
+  }
+
+  function openNotification(notification: InAppNotification) {
+    const event = events.find((item) => item.id === notification.eventId);
+    if (!event) return;
+    setFilters(emptyFilters);
+    openEvent(event);
+    openEventReview();
+    setSelectedEventId(event.id);
+    markNotificationRead(notification);
+    setShowNotifications(false);
   }
 
   function persistEvents(nextEvents: ObservationEvent[], successMessage: string) {
@@ -208,6 +245,18 @@ function App() {
           <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>{activePage === "events" ? "Event review" : activePage === "cameras" ? "Cameras & Areas" : "Monitoring Setup"}</strong></div>
           <div className="topbar-actions">
             <div className="user-menu"><span className="user-avatar">{demoInitials}</span><span className="user-copy"><strong>{demoName}</strong><small>{role}</small></span></div>
+            {role === "Reviewer" && <label className="demo-reviewer-account"><span>Demo reviewer</span><select aria-label="Demo reviewer account" value={activeReviewerId} onChange={(event) => { setActiveReviewerId(event.target.value); setShowNotifications(false); }}>{demoReviewers.map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.name}</option>)}</select></label>}
+            {role === "Reviewer" && <div className="notifications-menu">
+              <button className="notifications-trigger" type="button" aria-label={`Notifications, ${unreadNotificationCount} unread`} aria-expanded={showNotifications} onClick={() => setShowNotifications((shown) => !shown)}><Icon name="bell" /><span className="notification-label">Alerts</span><span className="notification-count">{unreadNotificationCount}</span></button>
+              {showNotifications && <section className="notification-panel" aria-label="Notifications">
+                <div className="notification-panel-heading"><strong>Notifications</strong><button className="text-button" type="button" onClick={() => setShowNotifications(false)}>Close</button></div>
+                {reviewerNotifications.length === 0 ? <p className="notification-empty">No alerts for this demo reviewer.</p> : <ul>{reviewerNotifications.map((notification) => {
+                  const event = events.find((item) => item.id === notification.eventId);
+                  if (!event) return null;
+                  return <li key={notification.id}><button className={notification.readAt ? "notification-item" : "notification-item unread"} type="button" aria-label={`Review ${event.id}`} onClick={() => openNotification(notification)}><strong>{event.requirement} violation</strong><span>{event.area} · {event.camera}</span><small>{formatDateTime(event.happenedAt).date} · {notification.readAt ? "Read" : "New"}</small></button></li>;
+                })}</ul>}
+              </section>}
+            </div>}
             <span className="data-mode"><span className="status-dot green" /> Sample data</span>
             <label className="demo-role"><span>Demo role</span><select aria-label="Demo role" value={role} onChange={(event) => changeRole(event.target.value as typeof role)}><option>Reviewer</option><option>Admin</option><option>Read-only</option></select></label>
           </div>
