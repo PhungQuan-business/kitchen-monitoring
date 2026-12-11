@@ -1,11 +1,12 @@
 # Kitchen Monitoring
 
-A web interface prototype for reviewing school-kitchen protective-equipment observations, organizing Kitchen Areas and Cameras, and configuring monitoring checks and staff classifications. It uses sample event and connection data; live camera services, AI model connections, shared storage, and authenticated roles are not connected yet.
+A web interface prototype for reviewing school-kitchen protective-equipment observations, organizing Kitchen Areas and Cameras, and configuring monitoring checks and staff classifications. The local Camera connector can test public HTTP endpoints and RTSP stream reachability; live video, AI Model connections, shared storage, and authenticated roles are not connected yet.
 
 ## Tech stack
 
 - React 19 with TypeScript 5.8
 - Vite 6 for local development and production builds
+- Node.js built-in HTTP, TCP, and TLS modules for local Camera connection checks
 - Playwright for browser-level acceptance tests
 - Browser `localStorage` for demo events, identity annotations, Kitchen Areas, Cameras, and monitoring configuration
 
@@ -23,6 +24,7 @@ A web interface prototype for reviewing school-kitchen protective-equipment obse
 │   ├── main.tsx            React entry point
 │   └── styles.css          App layout, themes, and responsive styles
 ├── tests/                  Playwright acceptance tests for review, cameras, and settings
+├── server/                 Local development Camera connection endpoint
 ├── docs/adr/               Architecture decisions
 ├── docs/agents/            Contributor skill configuration
 ├── index.html              Vite HTML entry point
@@ -36,14 +38,18 @@ Repository-specific agent guidance and skills live in `AGENTS.md` and `.agents/s
 
 ## Run locally
 
-Requirements: Node.js and npm.
+Requirements: Node.js and npm. Start the UI and Camera connector in separate terminals:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite (typically `http://localhost:5173`). The app starts with sample Observation Events and demo Camera connection states. Review changes, identity annotations, Kitchen Areas, Cameras, and monitoring configuration are stored only in the current browser. Camera previews show sample frames; do not enter stream credentials or tokens because this prototype has no server-side secret store or live camera connector. Demo role selection is not authentication or a production permission boundary.
+```bash
+npm run dev:connector
+```
+
+Open the local URL printed by Vite (typically `http://localhost:5173`). In Cameras & Areas, admins can test HTTP endpoints and public RTSP streams such as the [Wowza RTSP test stream](https://www.wowza.com/developer/rtsp-stream-test). Public test URLs can change; copy the current RTSP URL from the provider page. The connector listens on `127.0.0.1:4174` and checks RTSP `OPTIONS`/`DESCRIBE` or HTTP `HEAD`/range requests. It does not retain frames or credentials. Camera previews still show sample frames, and a successful connection test does not mean video is being processed. The connector is a local development tool, not a production service. Review changes, identity annotations, Kitchen Areas, Cameras, and monitoring configuration are stored only in the current browser. Demo role selection is not authentication or a production permission boundary.
 
 ## Checks and production build
 
