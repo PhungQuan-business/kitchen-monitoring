@@ -60,11 +60,15 @@ test("admins and reviewers can edit labels while read-only users cannot", async 
   await expect(page.getByText("Read-only access · corrections are disabled.")).toBeVisible();
   await expect(page.getByLabel("Corrected label")).toHaveCount(0);
   await expect(page.getByLabel("Review status", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Staff identity")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Manual identity annotation" })).toContainText("Not assigned");
 
   await page.getByLabel("Demo role").selectOption("Admin");
   await expect(page.getByLabel("Corrected label")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage staff" })).toBeVisible();
   await page.getByLabel("Demo role").selectOption("Reviewer");
   await expect(page.getByLabel("Corrected label")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage staff" })).toHaveCount(0);
 });
 
 test("reviewer can change an event's review status", async ({ page }) => {
@@ -99,4 +103,46 @@ test("event review stays within the viewport from phone through desktop widths",
     expect(pageWidths.content, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(pageWidths.viewport);
     await expect(page.getByRole("heading", { name: "Event review" })).toBeVisible();
   }
+});
+
+test("admin can create and update staff list entries", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Demo role").selectOption("Admin");
+  await page.getByRole("button", { name: "Manage staff" }).click();
+
+  await page.getByLabel("Staff name").fill("Jordan Lee");
+  await page.getByLabel("Staff ID", { exact: true }).fill("STAFF-17");
+  await page.getByRole("button", { name: "Save staff member" }).click();
+  await expect(page.getByRole("status", { name: "Staff feedback" })).toContainText("Staff member saved");
+  const staffList = page.getByRole("region", { name: "Manage staff list" });
+  await expect(staffList.getByText("Jordan Lee · STAFF-17")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit Jordan Lee" }).click();
+  await page.getByLabel("Staff name").fill("Jordan Lee-Santos");
+  await page.getByRole("button", { name: "Update staff member" }).click();
+  await expect(staffList.getByText("Jordan Lee-Santos · STAFF-17")).toBeVisible();
+});
+
+test("reviewer manually annotates an event with a staff member and note", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Demo role").selectOption("Admin");
+  await page.getByRole("button", { name: "Manage staff" }).click();
+  await page.getByLabel("Staff name").fill("Jordan Lee");
+  await page.getByRole("button", { name: "Save staff member" }).click();
+  await page.getByLabel("Demo role").selectOption("Reviewer");
+
+  await page.getByRole("button", { name: /Open EV-1042/ }).click();
+  await page.getByLabel("Staff identity").selectOption({ label: "Jordan Lee" });
+  await page.getByLabel("Identity note").fill("Confirmed with kitchen supervisor");
+  await page.getByRole("button", { name: "Save identity annotation" }).click();
+
+  const annotation = page.getByRole("region", { name: "Manual identity annotation" });
+  await expect(annotation).toContainText("Jordan Lee");
+  await expect(annotation).toContainText("Confirmed with kitchen supervisor");
+  await expect(annotation).toContainText("Entered manually; no identity matching is performed.");
+
+  const selectedStaffId = await page.getByLabel("Staff identity").inputValue();
+  await page.reload();
+  await expect(page.getByLabel("Staff identity")).toHaveValue(selectedStaffId);
+  await expect(page.getByLabel("Identity note")).toHaveValue("Confirmed with kitchen supervisor");
 });

@@ -18,6 +18,8 @@ export type ObservationEvent = {
   modelName: string;
   correctedBy?: string;
   correctedAt?: string;
+  staffIdentityId?: string;
+  identityNote?: string;
 };
 
 export type ObservationFilters = {
