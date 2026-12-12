@@ -9,6 +9,7 @@ import { loadMonitoringConfiguration } from "./data/monitoring-configuration";
 import { loadInAppNotifications, loadViolationAlertConfiguration, saveInAppNotifications, syncViolationNotifications } from "./data/violation-alerts";
 import type { InAppNotification } from "./domain/violation-alert";
 import { demoReviewers } from "./domain/violation-alert";
+import { Dashboard } from "./Dashboard";
 
 const emptyFilters: ObservationFilters = {
   label: "Non-compliant",
@@ -73,7 +74,7 @@ function App() {
   const [staffId, setStaffId] = useState("");
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [showStaffManager, setShowStaffManager] = useState(false);
-  const [activePage, setActivePage] = useState<"events" | "cameras" | "settings">("events");
+  const [activePage, setActivePage] = useState<"dashboard" | "events" | "cameras" | "settings">("events");
 
   useEffect(() => {
     setNotifications(syncViolationNotifications(events, alertConfiguration));
@@ -226,6 +227,7 @@ function App() {
         </div>
         <nav aria-label="Primary navigation" className="primary-nav">
           <p className="nav-label">WORKSPACE</p>
+          <button className={activePage === "dashboard" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "dashboard" ? "page" : undefined} onClick={() => setActivePage("dashboard")}><Icon name="shield" /><span>Dashboard</span></button>
           <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={openEventReview}>
             <Icon name="list" /><span>Event review</span><span className="nav-count">{events.filter((event) => event.reviewStatus === "New").length}</span>
           </button>
@@ -242,7 +244,7 @@ function App() {
 
       <main className="main-content" id="main">
         <header className="topbar">
-          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>{activePage === "events" ? "Event review" : activePage === "cameras" ? "Cameras & Areas" : "Monitoring Setup"}</strong></div>
+          <div className="breadcrumbs"><span>School workspace</span><Icon name="chevron" /><strong>{activePage === "dashboard" ? "Dashboard" : activePage === "events" ? "Event review" : activePage === "cameras" ? "Cameras & Areas" : "Monitoring Setup"}</strong></div>
           <div className="topbar-actions">
             <div className="user-menu"><span className="user-avatar">{demoInitials}</span><span className="user-copy"><strong>{demoName}</strong><small>{role}</small></span></div>
             {role === "Reviewer" && <label className="demo-reviewer-account"><span>Demo reviewer</span><select aria-label="Demo reviewer account" value={activeReviewerId} onChange={(event) => { setActiveReviewerId(event.target.value); setShowNotifications(false); }}>{demoReviewers.map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.name}</option>)}</select></label>}
@@ -263,12 +265,13 @@ function App() {
         </header>
 
         <nav className="mobile-primary-nav" aria-label="Mobile primary navigation">
+          <button className={activePage === "dashboard" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "dashboard" ? "page" : undefined} onClick={() => setActivePage("dashboard")}><Icon name="shield" /><span>Dashboard</span></button>
           <button className={activePage === "events" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "events" ? "page" : undefined} onClick={openEventReview}><Icon name="list" /><span>Event review</span></button>
           <button className={activePage === "cameras" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "cameras" ? "page" : undefined} onClick={() => setActivePage("cameras")}><Icon name="camera" /><span>Cameras &amp; Areas</span></button>
           {role === "Admin" && <button className={activePage === "settings" ? "nav-link active" : "nav-link"} type="button" aria-current={activePage === "settings" ? "page" : undefined} onClick={() => setActivePage("settings")}><Icon name="settings" /><span>Monitoring setup</span></button>}
         </nav>
 
-        {activePage === "events" ? <div className="page-content" id="events">
+        {activePage === "dashboard" ? <Dashboard events={events} /> : activePage === "events" ? <div className="page-content" id="events">
           <div className="page-heading">
             <div>
               <div className="eyebrow"><span className="live-dot" /> KITCHEN COMPLIANCE</div>
