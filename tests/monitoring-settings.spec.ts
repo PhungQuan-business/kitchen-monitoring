@@ -38,19 +38,19 @@ test("admin can configure PPE checks and save the changes", async ({ page }) => 
   await page.getByLabel("Demo role").selectOption("Admin");
   await page.getByRole("button", { name: "Monitoring setup" }).click();
 
-  await expect(page.getByLabel("Protective clothing")).toBeChecked();
-  await expect(page.getByLabel("Hats")).toBeChecked();
-  await expect(page.getByLabel("Boots")).toBeChecked();
-  await expect(page.getByLabel("Gloves")).toBeChecked();
-  await expect(page.getByLabel("Masks")).toBeChecked();
-  await page.getByLabel("Hats").uncheck();
+  await expect(page.getByRole("checkbox", { name: "Protective clothing", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Hats", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Boots", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Gloves", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Masks", exact: true })).toBeChecked();
+  await page.getByRole("checkbox", { name: "Hats", exact: true }).uncheck();
   await page.getByRole("button", { name: "Save monitoring configuration" }).click();
 
   await page.reload();
   await page.getByLabel("Demo role").selectOption("Admin");
   await page.getByRole("button", { name: "Monitoring setup" }).click();
-  await expect(page.getByLabel("Hats")).not.toBeChecked();
-  await expect(page.getByLabel("Gloves")).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Hats", exact: true })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Gloves", exact: true })).toBeChecked();
 });
 
 test("admin can retain event metadata longer than violation frames", async ({ page }) => {

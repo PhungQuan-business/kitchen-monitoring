@@ -3,8 +3,10 @@ import type { FormEvent } from "react";
 import { loadMonitoringConfiguration, saveMonitoringConfiguration } from "./data/monitoring-configuration";
 import { applyObservationEventRetention } from "./data/observation-events";
 import { loadObservationRetentionSettings, saveObservationRetentionSettings } from "./data/retention-settings";
+import { isViolationAlertConfiguration, loadViolationAlertConfiguration, saveViolationAlertConfiguration } from "./data/violation-alerts";
 import { availableModels, ppeChecks } from "./domain/monitoring-configuration";
 import { isObservationRetentionSettings } from "./domain/retention-settings";
+import { demoReviewers } from "./domain/violation-alert";
 import type { MonitoringConfiguration } from "./domain/monitoring-configuration";
 
 type ClassificationKey = "jobRoles" | "uniformTypes";
@@ -52,6 +54,8 @@ export function MonitoringSettings() {
   const [feedback, setFeedback] = useState("");
   const [retentionSettings, setRetentionSettings] = useState(loadObservationRetentionSettings);
   const [retentionFeedback, setRetentionFeedback] = useState("");
+  const [alertConfiguration, setAlertConfiguration] = useState(loadViolationAlertConfiguration);
+  const [alertFeedback, setAlertFeedback] = useState("");
 
   function updateClassification(key: ClassificationKey, update: (values: string[]) => string[]) {
     setConfiguration((current) => ({ ...current, [key]: update(current[key]) }));
@@ -105,6 +109,14 @@ export function MonitoringSettings() {
       : "Retention settings saved, but expired data could not be removed from this browser.");
   }
 
+  function saveViolationAlerts() {
+    if (!isViolationAlertConfiguration(alertConfiguration) || !saveViolationAlertConfiguration(alertConfiguration)) {
+      setAlertFeedback("Could not save violation alerts in this browser.");
+      return;
+    }
+    setAlertFeedback("Violation alerts saved.");
+  }
+
   return <div className="page-content monitoring-settings-page">
     <div className="page-heading">
       <div>
@@ -135,6 +147,32 @@ export function MonitoringSettings() {
         }));
         setFeedback("");
       }} /><span>{check}</span></label>)}</div>
+    </section>
+
+    <section className="alert-settings-card" aria-label="Violation Event alerts">
+      <div><h2>In-app Violation Event alerts</h2><p>Choose which violation types create notifications and which demo reviewers receive them.</p></div>
+      {alertFeedback && <p className={`settings-feedback ${alertFeedback.startsWith("Could") ? "error" : "success"}`} role="status" aria-label="Violation alerts feedback">{alertFeedback}</p>}
+      <h3>Violation types</h3>
+      <div className="ppe-check-list">{ppeChecks.map((type) => <label key={type} className="ppe-check-option"><input type="checkbox" aria-label={`${type} violation alerts`} checked={alertConfiguration.violationTypes.includes(type)} onChange={(event) => {
+        setAlertConfiguration((current) => ({
+          ...current,
+          violationTypes: event.target.checked
+            ? [...current.violationTypes, type]
+            : current.violationTypes.filter((item) => item !== type),
+        }));
+        setAlertFeedback("");
+      }} /><span>{type}</span></label>)}</div>
+      <h3>Reviewers who receive alerts</h3>
+      <div className="ppe-check-list">{demoReviewers.map((reviewer) => <label key={reviewer.id} className="ppe-check-option"><input type="checkbox" aria-label={`${reviewer.name} alert recipient`} checked={alertConfiguration.reviewerIds.includes(reviewer.id)} onChange={(event) => {
+        setAlertConfiguration((current) => ({
+          ...current,
+          reviewerIds: event.target.checked
+            ? [...current.reviewerIds, reviewer.id]
+            : current.reviewerIds.filter((item) => item !== reviewer.id),
+        }));
+        setAlertFeedback("");
+      }} /><span>{reviewer.name}</span></label>)}</div>
+      <button className="save-correction" type="button" onClick={saveViolationAlerts}>Save violation alerts</button>
     </section>
 
     <div className="classification-editors">
